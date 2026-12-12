@@ -1,0 +1,4701 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d111a">
+<title>Cidade do Caos — Mundo Aberto 3D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0f17;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    color: #fff;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  #game-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  /* Tela de Erro Global */
+  #error-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(20, 4, 8, 0.96);
+    color: #ffd7dc;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    text-align: center;
+  }
+  #error-overlay.visible { display: flex; }
+  #error-overlay h2 {
+    color: #ff4d6d;
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+  #error-message {
+    background: #1f0a10;
+    border: 1px solid #ff4d6d;
+    border-radius: 10px;
+    padding: 12px 14px;
+    max-width: 520px;
+    width: 100%;
+    font-family: monospace;
+    font-size: 13px;
+    word-break: break-word;
+    margin-bottom: 16px;
+  }
+  #error-reload-btn {
+    padding: 12px 24px;
+    border-radius: 10px;
+    border: none;
+    background: #ff4d6d;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  /* Tela Inicial */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: radial-gradient(circle at 50% 25%, rgba(255, 102, 0, 0.28), rgba(10, 14, 24, 0.95) 68%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+    text-align: center;
+  }
+  #start-screen.hidden { display: none; }
+
+  .title-badge {
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: #ffb703;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+
+  .game-title {
+    font-size: clamp(32px, 7.5vw, 54px);
+    font-weight: 900;
+    line-height: 1.02;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, #ffffff 0%, #ffb703 55%, #fb5607 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
+    margin-bottom: 12px;
+  }
+
+  .start-card {
+    background: rgba(17, 24, 39, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    padding: 14px 16px;
+    max-width: 440px;
+    width: 100%;
+    margin-bottom: 16px;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #e5e7eb;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .start-card strong { color: #ffb703; }
+  .start-card ul {
+    list-style: none;
+    display: grid;
+    gap: 5px;
+  }
+
+  .quality-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .q-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .q-btn.active {
+    background: #ffb703;
+    color: #111827;
+    border-color: #ffb703;
+  }
+
+  #play-btn {
+    padding: 16px 48px;
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    border: none;
+    border-radius: 14px;
+    color: #111827;
+    background: linear-gradient(135deg, #ffd166, #fb8500);
+    box-shadow: 0 6px 24px rgba(251, 133, 0, 0.55);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.08s ease;
+  }
+  #play-btn:active { transform: scale(0.95); }
+
+  /* HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: none;
+  }
+  #hud.active { display: block; }
+
+  /* Área de arraste da câmera (metade direita) */
+  #camera-touch-area {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 56%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  /* Topo esquerdo: Minimapa */
+  .minimap-wrap {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    width: 108px;
+    height: 108px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    background: rgba(10, 14, 22, 0.85);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    z-index: 25;
+  }
+  #minimap {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .minimap-label {
+    position: absolute;
+    bottom: 2px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: rgba(255,255,255,0.85);
+    text-shadow: 0 1px 2px #000;
+    pointer-events: none;
+  }
+
+  /* Topo centro: Botões utilitários */
+  .top-actions {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 126px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 30;
+    pointer-events: auto;
+    max-width: calc(100% - 290px);
+  }
+  .top-btn {
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .top-btn.active {
+    background: #6366f1;
+    border-color: #a5b4fc;
+  }
+  .top-btn.cheat-btn {
+    background: rgba(217, 119, 6, 0.88);
+    border-color: #fbbf24;
+  }
+
+  /* Topo direito: Status do Jogador */
+  .stats-panel {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    width: 152px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    padding: 8px 10px;
+    z-index: 25;
+    font-size: 12px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  .stars-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 3px;
+    font-size: 14px;
+    margin-bottom: 3px;
+    min-height: 17px;
+  }
+  .star { color: rgba(255,255,255,0.2); }
+  .star.on { color: #fbbf24; text-shadow: 0 0 8px #f59e0b; }
+  .star.blink { animation: starBlink 0.45s infinite alternate; }
+  @keyframes starBlink {
+    from { opacity: 1; }
+    to { opacity: 0.25; }
+  }
+
+  .cash-row {
+    font-size: 15px;
+    font-weight: 900;
+    color: #4ade80;
+    text-align: right;
+    margin-bottom: 5px;
+  }
+  .bar-bg {
+    width: 100%;
+    height: 8px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.14);
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.12s linear;
+  }
+  #hp-bar { background: linear-gradient(90deg, #ef4444, #f87171); }
+  #armor-bar { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+  .weapon-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fde68a;
+    margin-top: 2px;
+  }
+
+  /* Banner de missão e mensagens */
+  #mission-banner {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(250, 204, 21, 0.65);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fef08a;
+    z-index: 24;
+    white-space: nowrap;
+    max-width: 86vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #toast {
+    position: fixed;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.86);
+    border: 1px solid #ffb703;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 13px;
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Joystick Virtual Esquerdo */
+  #joystick-zone {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 146px;
+    height: 146px;
+    z-index: 30;
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #joystick-base {
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.10);
+    border: 2px solid rgba(255, 255, 255, 0.32);
+    position: relative;
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35);
+  }
+  #joystick-knob {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffffff, #cbd5e1);
+    border: 2px solid rgba(15, 23, 42, 0.55);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Botões de Ação Direita */
+  .action-pad {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 30;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(2, 74px);
+    grid-template-rows: repeat(2, 62px);
+    gap: 10px;
+  }
+  .act-btn {
+    border-radius: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.32);
+    color: #fff;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.48);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.06s ease, filter 0.06s ease;
+  }
+  .act-btn:active, .act-btn.pressed {
+    transform: scale(0.93);
+    filter: brightness(1.2);
+  }
+  #btn-weapons {
+    background: rgba(109, 40, 217, 0.85);
+  }
+  #btn-enter {
+    background: rgba(16, 185, 129, 0.85);
+  }
+  #btn-enter.highlight {
+    border-color: #fde047;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+  }
+  #btn-sprint {
+    background: rgba(2, 132, 199, 0.85);
+  }
+  #btn-shoot {
+    background: rgba(220, 38, 38, 0.9);
+    font-size: 13px;
+  }
+
+  /* Modais (Armas e Cheats) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(5, 8, 16, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    pointer-events: auto;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal-box {
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px;
+    padding: 16px;
+    width: 100%;
+    max-width: 390px;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .modal-head h3 {
+    font-size: 17px;
+    font-weight: 900;
+    color: #ffb703;
+  }
+  .close-modal {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: none;
+    background: #374151;
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .grid-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .card-btn {
+    padding: 11px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #1f2937;
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .card-btn.selected {
+    border-color: #fbbf24;
+    background: #292524;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.3);
+  }
+  .card-btn.locked {
+    opacity: 0.62;
+    border-style: dashed;
+  }
+  .card-btn .title {
+    display: block;
+    font-weight: 800;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .card-btn .sub {
+    display: block;
+    font-size: 11px;
+    color: #9ca3af;
+  }
+
+  .cheat-code-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .cheat-code-row input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #374151;
+    background: #0f172a;
+    color: #fff;
+    font-size: 13px;
+    text-transform: uppercase;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .cheat-code-row button {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: none;
+    background: #f59e0b;
+    color: #111827;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* Banner de Wasted / Recuperado */
+  #wasted-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(120, 0, 15, 0.55);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  #wasted-overlay.show { display: flex; }
+  #wasted-overlay h2 {
+    font-size: 40px;
+    font-weight: 900;
+    color: #ff4d6d;
+    text-shadow: 0 4px 16px #000;
+    letter-spacing: 3px;
+  }
+  #wasted-overlay p {
+    margin-top: 6px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  /* Velocímetro no carro */
+  #speedo {
+    position: fixed;
+    bottom: 168px;
+    right: 16px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #38bdf8;
+    z-index: 25;
+    display: none;
+  }
+  #speedo.show { display: block; }
+
+  /* Mira central vermelha */
+  #crosshair {
+    position: fixed;
+    left: 50%;
+    top: 48%;
+    width: 30px;
+    height: 30px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 22;
+    opacity: 0;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  #crosshair.active { opacity: 0.72; }
+  #crosshair.locked {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+  #crosshair::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 2px solid #ef4444;
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+  }
+  #crosshair::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    background: #ff2a2a;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Botão COMPRAR perto do balcão das lojas */
+  #btn-buy {
+    position: fixed;
+    left: 50%;
+    bottom: 172px;
+    transform: translateX(-50%);
+    z-index: 32;
+    padding: 12px 24px;
+    border-radius: 14px;
+    border: 2px solid #fde047;
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #fff;
+    font-weight: 900;
+    font-size: 14px;
+    letter-spacing: 0.8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+    cursor: pointer;
+    display: none;
+    touch-action: manipulation;
+  }
+  #btn-buy.show { display: block; }
+  #btn-buy:active { transform: translateX(-50%) scale(0.95); }
+
+  @media (max-width: 480px) {
+    .minimap-wrap { width: 92px; height: 92px; }
+    .top-actions { left: 108px; max-width: calc(100% - 266px); }
+    .stats-panel { width: 142px; padding: 6px 8px; }
+    .action-pad { grid-template-columns: repeat(2, 68px); grid-template-rows: repeat(2, 58px); gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- Erro visível na tela -->
+<div id="error-overlay">
+  <h2>Erro ao executar Cidade do Caos</h2>
+  <div id="error-message">Erro desconhecido.</div>
+  <button id="error-reload-btn" type="button">Recarregar Página</button>
+</div>
+
+<!-- Tela Inicial -->
+<div id="start-screen">
+  <div class="title-badge">Edição Mobile Web 3D</div>
+  <h1 class="game-title">CIDADE DO CAOS</h1>
+  <div class="start-card">
+    <ul>
+      <li>🕹️ <strong>Joystick esquerdo:</strong> andar e dirigir (cima = frente, direita = direita).</li>
+      <li>👆 <strong>Arrastar na direita:</strong> girar a câmera em 360°.</li>
+      <li>🚗 <strong>Botões:</strong> CORRER/TURBO, ENTRAR/SAIR de carros, ARMAS, ATIRAR, CHEATS e MODO NOITE.</li>
+      <li>⌨️ <strong>Teclado:</strong> WASD/Setas, Shift (correr), E (carro), F (atirar), Q (armas), N (noite).</li>
+    </ul>
+  </div>
+  <div class="quality-row">
+    <span>Desempenho:</span>
+    <button class="q-btn active" id="q-lite" type="button">Turbo Mobile (A07)</button>
+    <button class="q-btn" id="q-std" type="button">Padrão</button>
+  </div>
+  <button id="play-btn" type="button">JOGAR</button>
+</div>
+
+<!-- HUD em Jogo -->
+<div id="hud">
+  <div id="camera-touch-area"></div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimap" width="116" height="116"></canvas>
+    <div class="minimap-label">MAPA</div>
+  </div>
+
+  <div class="top-actions">
+    <button class="top-btn" id="btn-night" type="button">🌙 LUA</button>
+    <button class="top-btn cheat-btn" id="btn-cheats" type="button">⚡ CHEATS</button>
+    <button class="top-btn" id="btn-sound" type="button">🔊 SOM</button>
+  </div>
+
+  <div class="stats-panel">
+    <div class="stars-row" id="stars-row">
+      <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+    </div>
+    <div class="cash-row" id="cash-text">$ 500</div>
+    <div class="bar-bg"><div class="bar-fill" id="hp-bar"></div></div>
+    <div class="bar-bg"><div class="bar-fill" id="armor-bar"></div></div>
+    <div class="weapon-status">
+      <span id="weapon-name">Punhos</span>
+      <span id="weapon-ammo">∞</span>
+    </div>
+  </div>
+
+  <div id="mission-banner">Missão: Vá até o marcador amarelo (+$ 500)</div>
+  <div id="crosshair"></div>
+  <button id="btn-buy" type="button">🛒 COMPRAR</button>
+  <div id="toast"></div>
+  <div id="speedo">0 km/h</div>
+
+  <div id="joystick-zone">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <div class="action-pad">
+    <button class="act-btn" id="btn-weapons" type="button">ARMAS</button>
+    <button class="act-btn" id="btn-enter" type="button">ENTRAR</button>
+    <button class="act-btn" id="btn-sprint" type="button">CORRER</button>
+    <button class="act-btn" id="btn-shoot" type="button">ATIRAR</button>
+  </div>
+</div>
+
+<!-- Modal de Armas -->
+<div class="modal-backdrop" id="weapon-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>ARSENAL</h3>
+      <button class="close-modal" id="close-weapon-modal" type="button">FECHAR</button>
+    </div>
+    <div class="grid-list" id="weapon-list"></div>
+  </div>
+</div>
+
+<!-- Modal das Lojas -->
+<div class="modal-backdrop" id="shop-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="shop-title">LOJA</h3>
+      <button class="close-modal" id="close-shop-modal" type="button">FECHAR</button>
+    </div>
+    <div style="font-size:12px;color:#4ade80;font-weight:800;margin-bottom:10px;" id="shop-cash">Seu dinheiro: $ 500</div>
+    <div class="grid-list" id="shop-list"></div>
+  </div>
+</div>
+
+<!-- Modal de Cheats -->
+<div class="modal-backdrop" id="cheat-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>CHEATS DO CAOS</h3>
+      <button class="close-modal" id="close-cheat-modal" type="button">FECHAR</button>
+    </div>
+    <div class="grid-list" id="cheat-list">
+      <button class="card-btn" id="cheat-btn-god" data-cheat="god" type="button">
+        <span class="title">🛡️ Vida Infinita</span>
+        <span class="sub">Invencível (HP e Colete ∞)</span>
+      </button>
+      <button class="card-btn" id="cheat-btn-turbo" data-cheat="turbo" type="button">
+        <span class="title">🚀 Turbo Infinito</span>
+        <span class="sub">Super velocidade a pé e carro</span>
+      </button>
+      <button class="card-btn" data-cheat="clear" type="button">
+        <span class="title">🚓 Remover Polícia</span>
+        <span class="sub">Zera estrelas de procurado</span>
+      </button>
+      <button class="card-btn" data-cheat="money" type="button">
+        <span class="title">💵 +$ 5.000</span>
+        <span class="sub">Dinheiro instantâneo</span>
+      </button>
+      <button class="card-btn" data-cheat="weapons" type="button">
+        <span class="title">🔫 Todas Armas</span>
+        <span class="sub">Desbloqueia arsenal + munição</span>
+      </button>
+      <button class="card-btn" data-cheat="sportcar" type="button">
+        <span class="title">🏎️ Carro Esportivo</span>
+        <span class="sub">Invoca esportivo na frente</span>
+      </button>
+    </div>
+    <div class="cheat-code-row">
+      <input type="text" id="cheat-input" placeholder="Código: VIDA, TURBO, POLICIA, GRANA, ARMAS">
+      <button id="cheat-apply-btn" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="wasted-overlay">
+  <h2>NOCAUTEADO</h2>
+  <p>Levado ao pronto-socorro... voltando à praça!</p>
+</div>
+
+<!-- Tratamento de erro antecipado -->
+<script>
+  (function () {
+    function showFatalError(msg) {
+      var box = document.getElementById('error-overlay');
+      var text = document.getElementById('error-message');
+      if (text) text.textContent = String(msg || 'Erro inesperado.');
+      if (box) box.classList.add('visible');
+    }
+    window.__showGameError = showFatalError;
+    window.addEventListener('error', function (ev) {
+      var detail = (ev && ev.message) ? ev.message : 'Falha de script';
+      if (ev && ev.lineno) detail += ' (linha ' + ev.lineno + ')';
+      showFatalError(detail);
+    });
+    window.addEventListener('unhandledrejection', function (ev) {
+      var reason = (ev && ev.reason) ? (ev.reason.message || ev.reason) : 'Promessa rejeitada';
+      showFatalError(reason);
+    });
+    var reloadBtn = document.getElementById('error-reload-btn');
+    if (reloadBtn) {
+      reloadBtn.addEventListener('click', function () {
+        window.location.reload();
+      });
+    }
+  })();
+</script>
+
+<!-- Three.js r128 via cdnjs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+  onerror="window.__showGameError('Não foi possível carregar Three.js r128 da CDN (verifique a conexão com a internet).');"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  if (typeof THREE === 'undefined') {
+    window.__showGameError('Three.js r128 não está disponível. Verifique sua conexão e recarregue.');
+    return;
+  }
+
+  /* =========================================================================
+     UTILITÁRIOS & CONSTANTES
+     ========================================================================= */
+  var CITY_LIMIT = 104;
+  var BLOCK_STEP = 42;
+  var BLOCK_SIZE = 30;
+  var ROAD_WIDTH = 12;
+
+  function clamp(v, min, max) {
+    return v < min ? min : (v > max ? max : v);
+  }
+
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function lerpAngle(a, b, t) {
+    return a + wrapAngle(b - a) * t;
+  }
+
+  function distSq2D(ax, az, bx, bz) {
+    var dx = ax - bx;
+    var dz = az - bz;
+    return dx * dx + dz * dz;
+  }
+
+  function randRange(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  /* =========================================================================
+     REFERÊNCIAS DE DOM
+     ========================================================================= */
+  var canvas = document.getElementById('game-canvas');
+  var startScreen = document.getElementById('start-screen');
+  var playBtn = document.getElementById('play-btn');
+  var qLiteBtn = document.getElementById('q-lite');
+  var qStdBtn = document.getElementById('q-std');
+  var hud = document.getElementById('hud');
+  var cameraTouchArea = document.getElementById('camera-touch-area');
+  var minimapCanvas = document.getElementById('minimap');
+  var minimapCtx = minimapCanvas.getContext('2d');
+
+  var btnNight = document.getElementById('btn-night');
+  var btnCheats = document.getElementById('btn-cheats');
+  var btnSound = document.getElementById('btn-sound');
+  var btnWeapons = document.getElementById('btn-weapons');
+  var btnEnter = document.getElementById('btn-enter');
+  var btnSprint = document.getElementById('btn-sprint');
+  var btnShoot = document.getElementById('btn-shoot');
+
+  var starsRow = document.getElementById('stars-row');
+  var cashText = document.getElementById('cash-text');
+  var hpBar = document.getElementById('hp-bar');
+  var armorBar = document.getElementById('armor-bar');
+  var weaponNameEl = document.getElementById('weapon-name');
+  var weaponAmmoEl = document.getElementById('weapon-ammo');
+  var missionBanner = document.getElementById('mission-banner');
+  var crosshairEl = document.getElementById('crosshair');
+  var btnBuy = document.getElementById('btn-buy');
+  var toastEl = document.getElementById('toast');
+  var speedoEl = document.getElementById('speedo');
+  var wastedOverlay = document.getElementById('wasted-overlay');
+
+  var joystickZone = document.getElementById('joystick-zone');
+  var joystickKnob = document.getElementById('joystick-knob');
+
+  var weaponModal = document.getElementById('weapon-modal');
+  var weaponListEl = document.getElementById('weapon-list');
+  var closeWeaponModalBtn = document.getElementById('close-weapon-modal');
+
+  var shopModal = document.getElementById('shop-modal');
+  var shopTitleEl = document.getElementById('shop-title');
+  var shopCashEl = document.getElementById('shop-cash');
+  var shopListEl = document.getElementById('shop-list');
+  var closeShopModalBtn = document.getElementById('close-shop-modal');
+
+  var cheatModal = document.getElementById('cheat-modal');
+  var cheatListEl = document.getElementById('cheat-list');
+  var closeCheatModalBtn = document.getElementById('close-cheat-modal');
+  var cheatInput = document.getElementById('cheat-input');
+  var cheatApplyBtn = document.getElementById('cheat-apply-btn');
+
+  /* =========================================================================
+     SISTEMA DE ÁUDIO PROCEDURAL (WEB AUDIO API)
+     ========================================================================= */
+  var SoundFX = {
+    ctx: null,
+    enabled: true,
+    lastStepTime: 0,
+    lastSirenTime: 0,
+    init: function () {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(function () {});
+        }
+        return;
+      }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        try {
+          this.ctx = new AC();
+        } catch (e) {
+          this.ctx = null;
+        }
+      }
+    },
+    tone: function (freq, dur, type, vol, slideTo) {
+      if (!this.enabled || !this.ctx) return;
+      try {
+        var now = this.ctx.currentTime;
+        var osc = this.ctx.createOscillator();
+        var gain = this.ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+        }
+        gain.gain.setValueAtTime(vol || 0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    },
+    noise: function (dur, vol, freq, filterType, delaySec) {
+      if (!this.enabled || !this.ctx) return;
+      try {
+        var sr = this.ctx.sampleRate;
+        var len = Math.max(1, Math.floor(sr * dur));
+        var buf = this.ctx.createBuffer(1, len, sr);
+        var data = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          var env = Math.pow(1 - i / len, 1.4);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        var src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        var filter = this.ctx.createBiquadFilter();
+        filter.type = filterType || 'lowpass';
+        filter.frequency.value = freq || 1200;
+        var gain = this.ctx.createGain();
+        var t0 = this.ctx.currentTime + (delaySec || 0);
+        gain.gain.setValueAtTime(vol || 0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(t0);
+      } catch (e) {}
+    },
+    playShot: function (weaponId) {
+      if (weaponId === 'fist') {
+        this.tone(110, 0.08, 'triangle', 0.12, 42);
+        this.noise(0.07, 0.10, 480, 'lowpass');
+      } else if (weaponId === 'pistol') {
+        // Estalo agudo + punch grave seco
+        this.noise(0.05, 0.22, 1900, 'highpass');
+        this.noise(0.14, 0.20, 1700, 'lowpass');
+        this.tone(240, 0.09, 'triangle', 0.18, 52);
+      } else if (weaponId === 'shotgun') {
+        // Disparo grave pesado + eco + som da bomba/pump
+        this.noise(0.24, 0.34, 1100, 'lowpass');
+        this.noise(0.16, 0.22, 900, 'bandpass');
+        this.tone(135, 0.19, 'sawtooth', 0.22, 32);
+        this.noise(0.04, 0.08, 2400, 'bandpass', 0.26);
+      } else if (weaponId === 'rifle') {
+        // Tiro tático seco e rápido de fuzil
+        this.noise(0.04, 0.24, 2400, 'highpass');
+        this.noise(0.11, 0.22, 1800, 'bandpass');
+        this.tone(310, 0.075, 'sawtooth', 0.14, 78);
+      }
+    },
+    playExplosion: function () {
+      this.noise(0.85, 0.48, 460, 'lowpass');
+      this.noise(0.28, 0.28, 1700, 'bandpass', 0.03);
+      this.tone(86, 0.68, 'sawtooth', 0.30, 18);
+      this.tone(54, 0.55, 'sine', 0.28, 16);
+    },
+    playCash: function () {
+      this.tone(660, 0.08, 'sine', 0.09, 990);
+      this.tone(880, 0.12, 'triangle', 0.08, 1320);
+    },
+    playError: function () {
+      this.tone(170, 0.14, 'sawtooth', 0.09, 110);
+    },
+    playPickup: function () {
+      this.tone(540, 0.09, 'sine', 0.08, 880);
+    },
+    playStep: function (running) {
+      var now = performance.now();
+      var interval = running ? 250 : 390;
+      if (now - this.lastStepTime < interval) return;
+      this.lastStepTime = now;
+      this.noise(0.035, 0.03, 420);
+    },
+    playSirenTick: function () {
+      var now = performance.now();
+      if (now - this.lastSirenTime < 900) return;
+      this.lastSirenTime = now;
+      this.tone(720, 0.32, 'triangle', 0.035, 920);
+    }
+  };
+
+  /* =========================================================================
+     GERADOR DE TEXTURAS PROCEDURAIS (CANVASTEXTURE)
+     ========================================================================= */
+  var Textures = {};
+
+  function makeCanvas(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function createAsphaltTexture() {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#252932';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 650; i++) {
+      var g = 30 + Math.floor(Math.random() * 26);
+      ctx.fillStyle = 'rgb(' + g + ',' + (g + 2) + ',' + (g + 6) + ')';
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 16);
+    return tex;
+  }
+
+  function createRoadMarkTexture(horizontal) {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#242830';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 240; i++) {
+      var v = 32 + Math.floor(Math.random() * 18);
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 4) + ')';
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+    }
+    ctx.fillStyle = '#e2b714';
+    if (horizontal) {
+      ctx.fillRect(10, 61, 42, 6);
+      ctx.fillRect(76, 61, 42, 6);
+    } else {
+      ctx.fillRect(61, 10, 6, 42);
+      ctx.fillRect(61, 76, 6, 42);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createCrosswalkTexture() {
+    var c = makeCanvas(128, 64);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#242830';
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.fillStyle = '#e5e7eb';
+    for (var x = 8; x < 120; x += 22) {
+      ctx.fillRect(x, 6, 12, 52);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  function createSidewalkTexture() {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#8b929e';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#68707d';
+    ctx.lineWidth = 2;
+    for (var y = 0; y <= 128; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(128, y);
+      ctx.stroke();
+    }
+    for (var x = 0; x <= 128; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 128);
+      ctx.stroke();
+    }
+    for (var i = 0; i < 220; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    return tex;
+  }
+
+  function createGrassTexture() {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#3a7d44';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 450; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#489954' : '#2d6336';
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    return tex;
+  }
+
+  function createBuildingFacadePair(wallHex, winHex, litHex) {
+    var cDay = makeCanvas(128, 256);
+    var d = cDay.getContext('2d');
+    var cLit = makeCanvas(128, 256);
+    var l = cLit.getContext('2d');
+
+    d.fillStyle = wallHex;
+    d.fillRect(0, 0, 128, 256);
+    l.fillStyle = '#000000';
+    l.fillRect(0, 0, 128, 256);
+
+    // Linhas sutis de andar
+    d.fillStyle = 'rgba(0,0,0,0.12)';
+    for (var y = 0; y < 256; y += 32) {
+      d.fillRect(0, y, 128, 3);
+    }
+
+    // Janelas
+    for (var row = 0; row < 8; row++) {
+      for (var col = 0; col < 4; col++) {
+        var wx = 10 + col * 29;
+        var wy = 8 + row * 32;
+        d.fillStyle = '#1b2638';
+        d.fillRect(wx - 1, wy - 1, 20, 20);
+        d.fillStyle = winHex;
+        d.fillRect(wx, wy, 18, 18);
+        d.fillStyle = 'rgba(255,255,255,0.18)';
+        d.fillRect(wx + 2, wy + 2, 6, 12);
+
+        if (Math.random() > 0.42) {
+          l.fillStyle = Math.random() > 0.25 ? litHex : '#7dd3fc';
+          l.fillRect(wx, wy, 18, 18);
+        }
+      }
+    }
+
+    // Porta térrea
+    d.fillStyle = '#111827';
+    d.fillRect(46, 224, 36, 32);
+    l.fillStyle = '#fbbf24';
+    l.fillRect(50, 228, 28, 6);
+
+    var mapTex = new THREE.CanvasTexture(cDay);
+    mapTex.wrapS = THREE.RepeatWrapping;
+    mapTex.wrapT = THREE.RepeatWrapping;
+    var emissiveTex = new THREE.CanvasTexture(cLit);
+    emissiveTex.wrapS = THREE.RepeatWrapping;
+    emissiveTex.wrapT = THREE.RepeatWrapping;
+    return { map: mapTex, emissiveMap: emissiveTex };
+  }
+
+  function createJacketTexture() {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(0, 0, 128, 128);
+    // Trama do tecido
+    for (var y = 0; y < 128; y += 2) {
+      ctx.fillStyle = (y % 4 === 0) ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(0, y, 128, 1);
+    }
+    for (var x = 0; x < 128; x += 3) {
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillRect(x, 0, 1, 128);
+    }
+    // Faixa estilizada + zíper central + bolsos
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, 34, 128, 8);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(62, 0, 4, 128);
+    ctx.fillStyle = '#142740';
+    ctx.fillRect(20, 74, 28, 22);
+    ctx.fillRect(80, 74, 28, 22);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function createJeansTexture() {
+    var c = makeCanvas(128, 128);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#26466d';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 420; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(10,20,38,0.12)';
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 3, 1);
+    }
+    // Costura lateral laranja sutil
+    ctx.strokeStyle = '#c27d38';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(64, 0);
+    ctx.lineTo(64, 128);
+    ctx.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  function initTextures() {
+    Textures.asphalt = createAsphaltTexture();
+    Textures.roadH = createRoadMarkTexture(true);
+    Textures.roadV = createRoadMarkTexture(false);
+    Textures.crosswalk = createCrosswalkTexture();
+    Textures.sidewalk = createSidewalkTexture();
+    Textures.grass = createGrassTexture();
+    Textures.jacket = createJacketTexture();
+    Textures.jeans = createJeansTexture();
+    Textures.facades = [
+      createBuildingFacadePair('#cbd5e1', '#3b5b7d', '#fde68a'),
+      createBuildingFacadePair('#b48a78', '#2f3e46', '#fef08a'),
+      createBuildingFacadePair('#64748b', '#475569', '#fcd34d'),
+      createBuildingFacadePair('#d4c4a8', '#334155', '#fde047')
+    ];
+  }
+
+  /* =========================================================================
+     CONFIGURAÇÃO THREE.JS & CENÁRIO
+     ========================================================================= */
+  var renderer, scene, camera;
+  var hemiLight, dirLight, flashLight;
+  var nightMode = false;
+  var liteQuality = true;
+  var buildingMaterials = [];
+  var sharedBulbMat = null;
+  var lampHalosGroup = null;
+  var moonGroup = null;
+  var starField = null;
+  var worldColliders = [];
+  var stuntRamps = [];
+  var carHeadlightCones = [];
+  var minimapBuildings = [];
+  var stores = [];
+  var targetRingMesh = null;
+  var targetDiamondMesh = null;
+  var lockedTarget = null;
+  var nearStore = null;
+  var fireballs = [];
+
+  // Vetores reutilizáveis para evitar GC no loop principal
+  var _v1 = new THREE.Vector3();
+  var _v2 = new THREE.Vector3();
+  var _v3 = new THREE.Vector3();
+  var _camDesired = new THREE.Vector3();
+  var _camTarget = new THREE.Vector3();
+
+  function setupRenderer() {
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: !liteQuality,
+      powerPreference: 'high-performance'
+    });
+    var maxPR = liteQuality ? 1.25 : 1.35;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPR));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = false;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 75, 175);
+
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 210);
+
+    hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x3b4252, 0.85);
+    scene.add(hemiLight);
+
+    dirLight = new THREE.DirectionalLight(0xfff4dc, 0.85);
+    dirLight.position.set(45, 75, 35);
+    scene.add(dirLight);
+
+    // Luz pré-alocada para flash de explosões (sem recompilar shaders em runtime)
+    flashLight = new THREE.PointLight(0xff9933, 0, 22);
+    flashLight.position.set(0, 3, 0);
+    scene.add(flashLight);
+
+    window.addEventListener('resize', function () {
+      if (!renderer || !camera) return;
+      var pr = Math.min(window.devicePixelRatio || 1, liteQuality ? 1.25 : 1.35);
+      renderer.setPixelRatio(pr);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    });
+  }
+
+  /* =========================================================================
+     CONSTRUÇÃO DA CIDADE LOW-POLY OTIMIZADA
+     ========================================================================= */
+  var sharedShadowGeo = null;
+  var sharedShadowMat = null;
+
+  function makeGroundShadow(radiusX, radiusZ) {
+    var m = new THREE.Mesh(sharedShadowGeo, sharedShadowMat);
+    m.rotation.x = -Math.PI / 2;
+    m.scale.set(radiusX, radiusZ, 1);
+    m.position.y = 0.03;
+    return m;
+  }
+
+  function buildCity() {
+    sharedShadowGeo = new THREE.CircleGeometry(1, 12);
+    sharedShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+
+    // Chão de asfalto principal
+    var groundGeo = new THREE.PlaneGeometry(240, 240);
+    var groundMat = new THREE.MeshLambertMaterial({ map: Textures.asphalt });
+    var ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // Materiais das fachadas (reutilizados para baixo draw-call)
+    for (var f = 0; f < Textures.facades.length; f++) {
+      var bm = new THREE.MeshLambertMaterial({
+        map: Textures.facades[f].map,
+        emissiveMap: Textures.facades[f].emissiveMap,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0
+      });
+      buildingMaterials.push(bm);
+    }
+
+    var sidewalkMat = new THREE.MeshLambertMaterial({ map: Textures.sidewalk });
+    var grassMat = new THREE.MeshLambertMaterial({ map: Textures.grass });
+    var roofMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    var roadHMat = new THREE.MeshLambertMaterial({ map: Textures.roadH });
+    var roadVMat = new THREE.MeshLambertMaterial({ map: Textures.roadV });
+    var crossMat = new THREE.MeshLambertMaterial({ map: Textures.crosswalk });
+    var curbMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    var trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
+    var leafMat = new THREE.MeshLambertMaterial({ color: 0x2f855a });
+    var poleMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    sharedBulbMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+    lampHalosGroup = new THREE.Group();
+    lampHalosGroup.visible = false;
+    scene.add(lampHalosGroup);
+    var lampHaloGeo = new THREE.CircleGeometry(3.4, 10);
+    var lampHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false
+    });
+
+    // Lua e Estrelas para o Modo Noite
+    moonGroup = new THREE.Group();
+    var moonBody = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef3c7, fog: false })
+    );
+    var moonGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.16, fog: false, depthWrite: false })
+    );
+    moonGroup.add(moonBody, moonGlow);
+    moonGroup.position.set(70, 92, -135);
+    moonGroup.visible = false;
+    scene.add(moonGroup);
+
+    var starCount = 180;
+    var starPos = new Float32Array(starCount * 3);
+    for (var sti = 0; sti < starCount; sti++) {
+      var sAng = Math.random() * Math.PI * 2;
+      var sElev = randRange(0.18, 1.35);
+      var sRad = randRange(150, 175);
+      starPos[sti * 3] = Math.cos(sAng) * Math.cos(sElev) * sRad;
+      starPos[sti * 3 + 1] = Math.sin(sElev) * sRad;
+      starPos[sti * 3 + 2] = Math.sin(sAng) * Math.cos(sElev) * sRad;
+    }
+    var starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    starField = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xf8fafc, size: 2.0, sizeAttenuation: false, fog: false })
+    );
+    starField.visible = false;
+    scene.add(starField);
+
+    // Faixas das ruas entre os quarteirões
+    var roadStripGeoH = new THREE.PlaneGeometry(30, 6);
+    var roadStripGeoV = new THREE.PlaneGeometry(6, 30);
+    var crossGeo = new THREE.PlaneGeometry(8, 3.2);
+
+    for (var rx = -2; rx <= 2; rx++) {
+      for (var rz = -2; rz <= 1; rz++) {
+        var cx = rx * BLOCK_STEP;
+        var cz = rz * BLOCK_STEP + BLOCK_STEP * 0.5;
+        // Faixa horizontal nas avenidas entre quarteirões
+        var stripH = new THREE.Mesh(roadStripGeoH, roadHMat);
+        stripH.rotation.x = -Math.PI / 2;
+        stripH.position.set(cx, 0.012, cz);
+        scene.add(stripH);
+      }
+    }
+    for (var rx2 = -2; rx2 <= 1; rx2++) {
+      for (var rz2 = -2; rz2 <= 2; rz2++) {
+        var cx2 = rx2 * BLOCK_STEP + BLOCK_STEP * 0.5;
+        var cz2 = rz2 * BLOCK_STEP;
+        var stripV = new THREE.Mesh(roadStripGeoV, roadVMat);
+        stripV.rotation.x = -Math.PI / 2;
+        stripV.position.set(cx2, 0.014, cz2);
+        scene.add(stripV);
+      }
+    }
+
+    // Quarteirões 5x5 (-2..2)
+    var sidewalkGeo = new THREE.BoxGeometry(BLOCK_SIZE, 0.22, BLOCK_SIZE);
+    var poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 5.2, 6);
+    var bulbGeo = new THREE.SphereGeometry(0.28, 6, 6);
+    var trunkGeo = new THREE.CylinderGeometry(0.22, 0.3, 2.2, 6);
+    var leafGeo = new THREE.ConeGeometry(1.5, 3.2, 7);
+
+    function makeSignTexture(title, bgHex, fgHex) {
+      var c = makeCanvas(256, 64);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = fgHex;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 248, 56);
+      ctx.fillStyle = fgHex;
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, 128, 33);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function buildStore(cfg) {
+      var sg = new THREE.Group();
+      sg.position.set(cfg.cx, 0, cfg.cz);
+      sg.rotation.y = cfg.rotY;
+      scene.add(sg);
+
+      var wallM = new THREE.MeshLambertMaterial({ color: cfg.wallColor });
+      var floorM = new THREE.MeshLambertMaterial({ color: cfg.floorColor });
+      var accentM = new THREE.MeshLambertMaterial({ color: cfg.accentColor });
+      var counterM = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      var shelfM = new THREE.MeshLambertMaterial({ color: 0x475569 });
+
+      // Piso da loja
+      var floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, 11), floorM);
+      floor.position.set(0, 0.22, 0);
+      sg.add(floor);
+
+      // Paredes externas (deixando porta aberta em +Z de lx=-1.8..+1.8)
+      var backW = new THREE.Mesh(new THREE.BoxGeometry(12, 3.2, 0.4), wallM);
+      backW.position.set(0, 1.82, -5.3);
+      var leftW = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 11), wallM);
+      leftW.position.set(-5.8, 1.82, 0);
+      var rightW = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 11), wallM);
+      rightW.position.set(5.8, 1.82, 0);
+      var frontLW = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 0.4), wallM);
+      frontLW.position.set(-3.9, 1.82, 5.3);
+      var frontRW = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 0.4), wallM);
+      frontRW.position.set(3.9, 1.82, 5.3);
+      var lintel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.65, 0.42), accentM);
+      lintel.position.set(0, 3.09, 5.3);
+      sg.add(backW, leftW, rightW, frontLW, frontRW, lintel);
+
+      // Letreiro na fachada
+      var signTex = makeSignTexture(cfg.label, cfg.signBg, '#ffffff');
+      var signMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(6.4, 1.1, 0.18),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      signMesh.position.set(0, 3.15, 5.58);
+      sg.add(signMesh);
+
+      // Balcão e atendente
+      var counter = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.08, 1.1), counterM);
+      counter.position.set(0, 0.76, -2.1);
+      var counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.12, 1.25), accentM);
+      counterTop.position.set(0, 1.32, -2.1);
+      sg.add(counter, counterTop);
+
+      var clerk = createNPCMesh(false);
+      clerk.root.position.set(0, 0.30, -3.5);
+      clerk.root.rotation.y = Math.PI; // olha para +Z (para o cliente)
+      sg.add(clerk.root);
+
+      // Faixa luminosa interna no balcão (visível de dia e à noite)
+      var lampStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.12, 0.28),
+        new THREE.MeshBasicMaterial({ color: cfg.accentColor })
+      );
+      lampStrip.position.set(0, 3.35, -2.0);
+      sg.add(lampStrip);
+
+      // Prateleiras nas paredes laterais e fundo com produtos temáticos
+      var shelfPositions = [[-5.1, -1.2], [-5.1, 2.0], [5.1, -1.2], [5.1, 2.0]];
+      var itemColors = cfg.id === 'guns'
+        ? [0x1e293b, 0x78350f, 0x475569]
+        : (cfg.id === 'market' ? [0xef4444, 0x22c55e, 0xfbbf24] : [0x0f172a, 0x0ea5e9, 0xf97316]);
+      for (var sh = 0; sh < shelfPositions.length; sh++) {
+        var sx = shelfPositions[sh][0];
+        var sz = shelfPositions[sh][1];
+        var rack = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.0, 2.2), shelfM);
+        rack.position.set(sx, 1.22, sz);
+        sg.add(rack);
+        for (var row = 0; row < 2; row++) {
+          var item = new THREE.Mesh(
+            cfg.id === 'garage' ? new THREE.CylinderGeometry(0.24, 0.24, 0.45, 8) : new THREE.BoxGeometry(0.45, 0.35, 0.6),
+            new THREE.MeshLambertMaterial({ color: itemColors[(sh + row) % itemColors.length] })
+          );
+          item.position.set(sx + (sx < 0 ? 0.28 : -0.28), 1.0 + row * 0.75, sz);
+          sg.add(item);
+        }
+      }
+
+      // Telhado retrátil (some quando o jogador entra!)
+      var roofGroup = new THREE.Group();
+      var roofSlab = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.36, 11.6), roofMat);
+      roofSlab.position.set(0, 3.6, 0);
+      roofGroup.add(roofSlab);
+      sg.add(roofGroup);
+
+      // Helper para converter caixas locais em worldColliders
+      var cR = Math.cos(cfg.rotY);
+      var sR = Math.sin(cfg.rotY);
+      function toWorld(lx, lz) {
+        return {
+          x: cfg.cx + lx * cR + lz * sR,
+          z: cfg.cz - lx * sR + lz * cR
+        };
+      }
+      function addLocalCollider(lx1, lz1, lx2, lz2, h) {
+        var p1 = toWorld(lx1, lz1);
+        var p2 = toWorld(lx2, lz2);
+        worldColliders.push({
+          minX: Math.min(p1.x, p2.x),
+          maxX: Math.max(p1.x, p2.x),
+          minZ: Math.min(p1.z, p2.z),
+          maxZ: Math.max(p1.z, p2.z),
+          height: h || 3.4
+        });
+      }
+      addLocalCollider(-6.0, -5.5, 6.0, -5.0, 3.4);   // Fundo
+      addLocalCollider(-6.0, -5.5, -5.5, 5.5, 3.4);   // Esquerda
+      addLocalCollider(5.5, -5.5, 6.0, 5.5, 3.4);     // Direita
+      addLocalCollider(-6.0, 5.0, -1.8, 5.5, 3.4);    // Frente esquerda
+      addLocalCollider(1.8, 5.0, 6.0, 5.5, 3.4);      // Frente direita
+      addLocalCollider(-2.5, -2.7, 2.5, -1.5, 1.5);   // Balcão
+
+      var b1 = toWorld(-5.9, -5.4);
+      var b2 = toWorld(5.9, 5.4);
+      var counterWorld = toWorld(0, -1.0);
+      var doorWorld = toWorld(0, 5.6);
+
+      stores.push({
+        id: cfg.id,
+        name: cfg.label,
+        color: cfg.signBg,
+        minX: Math.min(b1.x, b2.x),
+        maxX: Math.max(b1.x, b2.x),
+        minZ: Math.min(b1.z, b2.z),
+        maxZ: Math.max(b1.z, b2.z),
+        counterX: counterWorld.x,
+        counterZ: counterWorld.z,
+        doorX: doorWorld.x,
+        doorZ: doorWorld.z,
+        roofGroup: roofGroup
+      });
+    }
+
+    buildStore({
+      id: 'guns', label: 'LOJA DE ARMAS',
+      cx: 0, cz: -34.5, rotY: 0,
+      wallColor: 0x475569, floorColor: 0x292524, accentColor: 0xdc2626, signBg: '#dc2626'
+    });
+    buildStore({
+      id: 'market', label: 'MERCADINHO',
+      cx: -34.5, cz: 0, rotY: Math.PI / 2,
+      wallColor: 0xd1d5db, floorColor: 0xe2e8f0, accentColor: 0x16a34a, signBg: '#16a34a'
+    });
+    buildStore({
+      id: 'garage', label: 'OFICINA TURBO',
+      cx: 34.5, cz: 0, rotY: -Math.PI / 2,
+      wallColor: 0x334155, floorColor: 0x1e293b, accentColor: 0x0284c7, signBg: '#0284c7'
+    });
+
+    for (var bx = -2; bx <= 2; bx++) {
+      for (var bz = -2; bz <= 2; bz++) {
+        var blockX = bx * BLOCK_STEP;
+        var blockZ = bz * BLOCK_STEP;
+
+        // Calçada do quarteirão
+        var sw = new THREE.Mesh(sidewalkGeo, sidewalkMat);
+        sw.position.set(blockX, 0.11, blockZ);
+        scene.add(sw);
+
+        // Faixas de pedestres nas bordas
+        var cwN = new THREE.Mesh(crossGeo, crossMat);
+        cwN.rotation.x = -Math.PI / 2;
+        cwN.position.set(blockX, 0.018, blockZ - BLOCK_SIZE * 0.5 - 2.2);
+        scene.add(cwN);
+
+        // Postes de iluminação em 2 cantos opostos do quarteirão (economia de draw-calls)
+        var corners = [
+          [blockX - BLOCK_SIZE * 0.45, blockZ - BLOCK_SIZE * 0.45],
+          [blockX + BLOCK_SIZE * 0.45, blockZ + BLOCK_SIZE * 0.45]
+        ];
+        for (var ci = 0; ci < corners.length; ci++) {
+          var pole = new THREE.Mesh(poleGeo, poleMat);
+          pole.position.set(corners[ci][0], 2.7, corners[ci][1]);
+          scene.add(pole);
+
+          var bulb = new THREE.Mesh(bulbGeo, sharedBulbMat);
+          bulb.position.set(corners[ci][0], 5.35, corners[ci][1]);
+          scene.add(bulb);
+
+          var halo = new THREE.Mesh(lampHaloGeo, lampHaloMat);
+          halo.rotation.x = -Math.PI / 2;
+          halo.position.set(corners[ci][0], 0.23, corners[ci][1]);
+          lampHalosGroup.add(halo);
+        }
+
+        if (bx === 0 && bz === 0) {
+          // Praça Central do Caos
+          var park = new THREE.Mesh(new THREE.BoxGeometry(24, 0.26, 24), grassMat);
+          park.position.set(0, 0.13, 0);
+          scene.add(park);
+
+          // Monumento central (fonte/obelisco)
+          var base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.6, 12), curbMat);
+          base.position.set(0, 0.42, 0);
+          scene.add(base);
+          var water = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.6, 2.6, 0.4, 12),
+            new THREE.MeshLambertMaterial({ color: 0x0ea5e9 })
+          );
+          water.position.set(0, 0.56, 0);
+          scene.add(water);
+          var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 4.2, 8), curbMat);
+          pillar.position.set(0, 2.3, 0);
+          scene.add(pillar);
+          worldColliders.push({ minX: -3.5, maxX: 3.5, minZ: -3.5, maxZ: 3.5, height: 4.5 });
+
+          // Árvores nos 4 cantos da praça
+          var treeOffsets = [[-9, -9], [9, -9], [-9, 9], [9, 9]];
+          for (var ti = 0; ti < treeOffsets.length; ti++) {
+            var tx = treeOffsets[ti][0];
+            var tz = treeOffsets[ti][1];
+            var tr = new THREE.Mesh(trunkGeo, trunkMat);
+            tr.position.set(tx, 1.3, tz);
+            scene.add(tr);
+            var lf = new THREE.Mesh(leafGeo, leafMat);
+            lf.position.set(tx, 3.3, tz);
+            scene.add(lf);
+            worldColliders.push({ minX: tx - 0.5, maxX: tx + 0.5, minZ: tz - 0.5, maxZ: tz + 0.5, height: 4.5 });
+          }
+        } else {
+          // Prédios no quarteirão (nos quarteirões das 3 lojas, prédio fica só atrás da loja!)
+          var specs = [];
+          if (bx === 0 && bz === -1) {
+            specs.push({ ox: 0, oz: -8.5, w: 22, d: 9, h: 18 });
+          } else if (bx === -1 && bz === 0) {
+            specs.push({ ox: -8.5, oz: 0, w: 9, d: 22, h: 18 });
+          } else if (bx === 1 && bz === 0) {
+            specs.push({ ox: 8.5, oz: 0, w: 9, d: 22, h: 18 });
+          } else {
+            var layoutSeed = Math.abs(bx * 7 + bz * 13) % 3;
+            if (layoutSeed === 0) {
+              specs.push({ ox: -5.5, oz: -5.5, w: 10.5, d: 10.5, h: 14 + ((Math.abs(bx + bz) * 5) % 20) });
+              specs.push({ ox: 5.8, oz: -4.5, w: 9.5, d: 11.5, h: 18 + ((Math.abs(bx * 3) * 4) % 22) });
+              specs.push({ ox: 0.5, oz: 6.2, w: 20, d: 9, h: 12 + ((Math.abs(bz * 5) * 3) % 16) });
+            } else if (layoutSeed === 1) {
+              specs.push({ ox: -5.5, oz: 0, w: 10, d: 21, h: 20 + ((Math.abs(bx * 2 + bz) * 6) % 22) });
+              specs.push({ ox: 6.0, oz: -5.5, w: 9.5, d: 10, h: 13 + ((Math.abs(bz * 3) * 4) % 15) });
+              specs.push({ ox: 6.0, oz: 5.5, w: 9.5, d: 10, h: 16 + ((Math.abs(bx * 5) * 3) % 18) });
+            } else {
+              specs.push({ ox: 0, oz: -5.8, w: 21, d: 9.5, h: 22 + ((Math.abs(bx + bz * 2) * 5) % 20) });
+              specs.push({ ox: -5.6, oz: 5.8, w: 10, d: 9.5, h: 14 + ((Math.abs(bx * 4) * 3) % 14) });
+              specs.push({ ox: 5.6, oz: 5.8, w: 10, d: 9.5, h: 26 + ((Math.abs(bz * 4) * 4) % 18) });
+            }
+          }
+
+          for (var si = 0; si < specs.length; si++) {
+            var sp = specs[si];
+            var px = blockX + sp.ox;
+            var pz = blockZ + sp.oz;
+            var matIdx = (Math.abs(bx * 3 + bz * 5 + si) % buildingMaterials.length);
+            var bMesh = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h, sp.d), buildingMaterials[matIdx]);
+            bMesh.position.set(px, 0.22 + sp.h * 0.5, pz);
+            scene.add(bMesh);
+
+            var roof = new THREE.Mesh(new THREE.BoxGeometry(sp.w + 0.3, 0.5, sp.d + 0.3), roofMat);
+            roof.position.set(px, 0.22 + sp.h + 0.25, pz);
+            scene.add(roof);
+
+            var colBox = {
+              minX: px - sp.w * 0.5,
+              maxX: px + sp.w * 0.5,
+              minZ: pz - sp.d * 0.5,
+              maxZ: pz + sp.d * 0.5,
+              height: sp.h + 0.5
+            };
+            worldColliders.push(colBox);
+            minimapBuildings.push(colBox);
+          }
+        }
+      }
+    }
+
+    // Muros de contenção na borda da cidade
+    var wallMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    var borderPositions = [
+      { x: 0, z: -109, w: 224, d: 4 },
+      { x: 0, z: 109, w: 224, d: 4 },
+      { x: -109, z: 0, w: 4, d: 224 },
+      { x: 109, z: 0, w: 4, d: 224 }
+    ];
+    for (var wi = 0; wi < borderPositions.length; wi++) {
+      var bp = borderPositions[wi];
+      var wall = new THREE.Mesh(new THREE.BoxGeometry(bp.w, 3.2, bp.d), wallMat);
+      wall.position.set(bp.x, 1.6, bp.z);
+      scene.add(wall);
+    }
+
+    // Rampas de acrobacia nas avenidas
+    var rampMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+    var rampConfigs = [
+      { x: 21, z: -18, rotY: 0 },
+      { x: -21, z: 18, rotY: Math.PI },
+      { x: 18, z: 21, rotY: -Math.PI / 2 }
+    ];
+    var rampGeo = new THREE.BoxGeometry(4.4, 0.35, 7.5);
+    for (var rci = 0; rci < rampConfigs.length; rci++) {
+      var rc = rampConfigs[rci];
+      var ramp = new THREE.Mesh(rampGeo, rampMat);
+      ramp.position.set(rc.x, 0.85, rc.z);
+      ramp.rotation.y = rc.rotY;
+      ramp.rotation.x = 0.24;
+      scene.add(ramp);
+      stuntRamps.push({ x: rc.x, z: rc.z, rotY: rc.rotY, radius: 3.4 });
+    }
+  }
+
+  /* =========================================================================
+     PERSONAGEM PRINCIPAL HUMANÓIDE LOW-POLY (1,82 m DE ALTURA)
+     ========================================================================= */
+  function createHeroCharacter() {
+    var root = new THREE.Group();
+    root.add(makeGroundShadow(0.45, 0.45));
+
+    var skinMat = new THREE.MeshLambertMaterial({ color: 0xd9a077 });
+    var hairMat = new THREE.MeshLambertMaterial({ color: 0x1b1614 });
+    var capMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+    var capDarkMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+    var whiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    var darkMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    var jacketMat = new THREE.MeshLambertMaterial({ map: Textures.jacket });
+    var jeansMat = new THREE.MeshLambertMaterial({ map: Textures.jeans });
+    var bagMat = new THREE.MeshLambertMaterial({ color: 0x374151 });
+    var bagAccentMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+    var shoeMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    var soleMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+    // Quadril / Pélvis (y ~ 0.92m)
+    var pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.14, 0.14, 10), jeansMat);
+    pelvis.scale.set(1.15, 1, 0.78);
+    pelvis.position.set(0, 0.93, 0);
+    root.add(pelvis);
+
+    // Tronco afunilado (y = 0.96 até 1.46)
+    var torsoPivot = new THREE.Group();
+    torsoPivot.position.set(0, 0.96, 0);
+    root.add(torsoPivot);
+
+    // Cintura / abdômen
+    var waist = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.142, 0.22, 10), jacketMat);
+    waist.scale.set(1.15, 1, 0.76);
+    waist.position.set(0, 0.11, 0);
+    torsoPivot.add(waist);
+
+    // Peitoral afunilado (ombros mais largos)
+    var chest = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.165, 0.29, 10), jacketMat);
+    chest.scale.set(1.16, 1, 0.75);
+    chest.position.set(0, 0.355, 0);
+    torsoPivot.add(chest);
+
+    // Gola da jaqueta
+    var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 0.05, 10), capDarkMat);
+    collar.position.set(0, 0.50, 0);
+    torsoPivot.add(collar);
+
+    // Mochila nas costas (+Z é atrás, já que frente do personagem é -Z)
+    var backpack = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.34, 0.13), bagMat);
+    backpack.position.set(0, 0.30, 0.175);
+    torsoPivot.add(backpack);
+    var bagPocket = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.15, 0.04), bagAccentMat);
+    bagPocket.position.set(0, 0.22, 0.245);
+    torsoPivot.add(bagPocket);
+    // Alças da mochila
+    for (var s = -1; s <= 1; s += 2) {
+      var strap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.24), bagMat);
+      strap.position.set(s * 0.10, 0.34, 0.03);
+      torsoPivot.add(strap);
+    }
+
+    // Pescoço
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.11, 8), skinMat);
+    neck.position.set(0, 0.55, 0);
+    torsoPivot.add(neck);
+
+    // Cabeça arredondada + detalhes faciais + cabelo + boné (topo ~1.82m)
+    var headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.60, 0); // 0.96 + 0.60 = 1.56m
+    torsoPivot.add(headPivot);
+
+    var cranium = new THREE.Mesh(new THREE.SphereGeometry(0.108, 12, 10), skinMat);
+    cranium.scale.set(0.95, 1.18, 1.02); // ~0.255m altura => topo em ~1.815m
+    cranium.position.set(0, 0.13, 0);
+    headPivot.add(cranium);
+
+    // Cabelo (parte traseira e lateral)
+    var hairBack = new THREE.Mesh(
+      new THREE.SphereGeometry(0.112, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      hairMat
+    );
+    hairBack.rotation.x = 0.42;
+    hairBack.position.set(0, 0.135, 0.015);
+    headPivot.add(hairBack);
+
+    // Boné urbano (copa + aba para frente -Z)
+    var capCrown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
+      capMat
+    );
+    capCrown.position.set(0, 0.165, 0);
+    headPivot.add(capCrown);
+
+    var capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.115, 0.016, 10, 1, false, -0.9, 1.8), capDarkMat);
+    capVisor.position.set(0, 0.178, -0.092);
+    capVisor.rotation.x = -0.08;
+    capVisor.rotation.y = Math.PI;
+    headPivot.add(capVisor);
+
+    // Olhos, sobrancelhas, nariz, boca, orelhas (frente = -Z)
+    for (var side = -1; side <= 1; side += 2) {
+      var eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), whiteMat);
+      eyeWhite.scale.set(1.1, 0.85, 0.6);
+      eyeWhite.position.set(side * 0.04, 0.142, -0.098);
+      headPivot.add(eyeWhite);
+
+      var pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), darkMat);
+      pupil.position.set(side * 0.04, 0.142, -0.106);
+      headPivot.add(pupil);
+
+      var brow = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.012), hairMat);
+      brow.position.set(side * 0.04, 0.168, -0.103);
+      headPivot.add(brow);
+
+      var ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), skinMat);
+      ear.scale.set(0.55, 1.15, 0.8);
+      ear.position.set(side * 0.102, 0.128, 0.0);
+      headPivot.add(ear);
+    }
+
+    var nose = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.038, 4), skinMat);
+    nose.rotation.x = -Math.PI / 2;
+    nose.position.set(0, 0.118, -0.116);
+    headPivot.add(nose);
+
+    var mouth = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.01), new THREE.MeshLambertMaterial({ color: 0x8b453c }));
+    mouth.position.set(0, 0.072, -0.102);
+    headPivot.add(mouth);
+
+    // Função auxiliar para construir braço articulado (ombro -> cotovelo -> antebraço -> mão + dedos)
+    function makeArm(sideSign) {
+      var shoulderPivot = new THREE.Group();
+      shoulderPivot.position.set(sideSign * 0.25, 0.45, 0); // 1.41m
+
+      var shoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), jacketMat);
+      shoulderPivot.add(shoulderBall);
+
+      var upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.044, 0.26, 8), jacketMat);
+      upperArm.position.set(0, -0.13, 0);
+      shoulderPivot.add(upperArm);
+
+      var elbowPivot = new THREE.Group();
+      elbowPivot.position.set(0, -0.26, 0);
+      shoulderPivot.add(elbowPivot);
+
+      var elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), jacketMat);
+      elbowPivot.add(elbowBall);
+
+      var forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.032, 0.24, 8), skinMat);
+      forearm.position.set(0, -0.12, 0);
+      elbowPivot.add(forearm);
+
+      // Mão e dedos simplificados
+      var handGroup = new THREE.Group();
+      handGroup.position.set(0, -0.25, 0);
+      elbowPivot.add(handGroup);
+
+      var palm = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.062, 0.055), skinMat);
+      handGroup.add(palm);
+      var fingers = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.048, 0.048), skinMat);
+      fingers.position.set(0, -0.045, -0.004);
+      handGroup.add(fingers);
+      var thumb = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.035, 0.022), skinMat);
+      thumb.position.set(-sideSign * 0.022, -0.015, -0.03);
+      handGroup.add(thumb);
+
+      torsoPivot.add(shoulderPivot);
+      return { shoulder: shoulderPivot, elbow: elbowPivot, hand: handGroup };
+    }
+
+    var leftArm = makeArm(-1);
+    var rightArm = makeArm(1);
+
+    // Ponto de encaixe da arma na mão direita (rotacionado para alinhar com o braço levantado)
+    var weaponMount = new THREE.Group();
+    weaponMount.position.set(0, -0.03, -0.03);
+    weaponMount.rotation.x = -Math.PI / 2;
+    rightArm.hand.add(weaponMount);
+
+    // Função auxiliar para perna articulada (quadril -> coxa -> joelho -> canela -> tênis)
+    function makeLeg(sideSign) {
+      var hipPivot = new THREE.Group();
+      hipPivot.position.set(sideSign * 0.102, 0.92, 0);
+      root.add(hipPivot);
+
+      var thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.062, 0.44, 8), jeansMat);
+      thigh.position.set(0, -0.22, 0);
+      hipPivot.add(thigh);
+
+      var kneePivot = new THREE.Group();
+      kneePivot.position.set(0, -0.44, 0); // 0.48m do chão
+      hipPivot.add(kneePivot);
+
+      var kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.058, 6, 6), jeansMat);
+      kneePivot.add(kneeCap);
+
+      var shin = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.045, 0.40, 8), jeansMat);
+      shin.position.set(0, -0.20, 0);
+      kneePivot.add(shin);
+
+      // Tênis detalhado (sola + corpo + bico frontal em -Z)
+      var shoeGroup = new THREE.Group();
+      shoeGroup.position.set(0, -0.435, -0.03);
+      kneePivot.add(shoeGroup);
+
+      var shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.065, 0.21), shoeMat);
+      shoeUpper.position.set(0, 0.01, 0);
+      shoeGroup.add(shoeUpper);
+
+      var shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.104, 0.028, 0.22), soleMat);
+      shoeSole.position.set(0, -0.03, 0);
+      shoeGroup.add(shoeSole);
+
+      return { hip: hipPivot, knee: kneePivot };
+    }
+
+    var leftLeg = makeLeg(-1);
+    var rightLeg = makeLeg(1);
+
+    // Armas visuais 3D na mão (Pistola, Escopeta, Rifle)
+    var weaponMeshes = {};
+    var gunMetal = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    var gunDark = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    var gunWood = new THREE.MeshLambertMaterial({ color: 0x78350f });
+
+    var pistolG = new THREE.Group();
+    var pBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.055, 0.24), gunMetal);
+    pBarrel.position.set(0, 0, -0.09);
+    var pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.10, 0.052), gunDark);
+    pGrip.position.set(0, -0.055, 0.0);
+    pistolG.add(pBarrel, pGrip);
+    pistolG.visible = false;
+    weaponMount.add(pistolG);
+    weaponMeshes.pistol = pistolG;
+
+    var shotG = new THREE.Group();
+    var shBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.075, 0.62), gunMetal);
+    shBarrel.position.set(0, 0.01, -0.24);
+    var shPump = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.058, 0.20), gunWood);
+    shPump.position.set(0, -0.03, -0.26);
+    var shStock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.22), gunWood);
+    shStock.position.set(0, -0.025, 0.06);
+    shotG.add(shBarrel, shPump, shStock);
+    shotG.visible = false;
+    weaponMount.add(shotG);
+    weaponMeshes.shotgun = shotG;
+
+    var rifleG = new THREE.Group();
+    var rBody = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.42), gunMetal);
+    rBody.position.set(0, 0, -0.14);
+    var rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 6), gunDark);
+    rBarrel.rotation.x = Math.PI / 2;
+    rBarrel.position.set(0, 0.015, -0.48);
+    var rMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.055), gunDark);
+    rMag.position.set(0, -0.10, -0.15);
+    rMag.rotation.x = 0.22;
+    var rStock = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.075, 0.22), gunDark);
+    rStock.position.set(0, -0.01, 0.12);
+    var rSight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.08), gunMetal);
+    rSight.position.set(0, 0.055, -0.12);
+    rifleG.add(rBody, rBarrel, rMag, rStock, rSight);
+    rifleG.visible = false;
+    weaponMount.add(rifleG);
+    weaponMeshes.rifle = rifleG;
+
+    return {
+      root: root,
+      torso: torsoPivot,
+      head: headPivot,
+      leftArm: leftArm,
+      rightArm: rightArm,
+      leftLeg: leftLeg,
+      rightLeg: rightLeg,
+      weaponMeshes: weaponMeshes
+    };
+  }
+
+  /* =========================================================================
+     CONSTRUÇÃO ARTICULADA DE NPC (24 PEDESTRES VARIADOS E POLICIAIS AZUIS)
+     ========================================================================= */
+  var npcGeos = null;
+  var npcMats = null;
+  function createNPCMesh(isPolice) {
+    if (!npcGeos) {
+      npcGeos = {
+        head: new THREE.SphereGeometry(0.108, 8, 6),
+        hair: new THREE.SphereGeometry(0.112, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        hatCrown: new THREE.CylinderGeometry(0.115, 0.118, 0.065, 8),
+        hatVisor: new THREE.BoxGeometry(0.16, 0.018, 0.11),
+        torso: new THREE.CylinderGeometry(0.185, 0.145, 0.48, 7),
+        badge: new THREE.BoxGeometry(0.055, 0.055, 0.02),
+        belt: new THREE.BoxGeometry(0.35, 0.055, 0.25),
+        bag: new THREE.BoxGeometry(0.22, 0.28, 0.11),
+        upperArm: new THREE.CylinderGeometry(0.044, 0.038, 0.24, 6),
+        forearm: new THREE.CylinderGeometry(0.036, 0.028, 0.22, 6),
+        thigh: new THREE.CylinderGeometry(0.068, 0.054, 0.40, 6),
+        shin: new THREE.CylinderGeometry(0.052, 0.040, 0.38, 6),
+        shoe: new THREE.BoxGeometry(0.09, 0.06, 0.19)
+      };
+      npcMats = {
+        skins: [0xe0ac69, 0xc68642, 0x8d5524, 0xf1c27d].map(function (c) { return new THREE.MeshLambertMaterial({ color: c }); }),
+        shirts: [0xe11d48, 0x059669, 0xd97706, 0x7c3aed, 0x0284c7, 0xf43f5e, 0x14b8a6, 0xeab308].map(function (c) { return new THREE.MeshLambertMaterial({ color: c }); }),
+        pants: [0x334155, 0x1e293b, 0x475569, 0x3f3f46].map(function (c) { return new THREE.MeshLambertMaterial({ color: c }); }),
+        hairs: [0x1c1917, 0x451a03, 0x78350f].map(function (c) { return new THREE.MeshLambertMaterial({ color: c }); }),
+        hats: [0xdc2626, 0x111827, 0xf59e0b, 0x0ea5e9].map(function (c) { return new THREE.MeshLambertMaterial({ color: c }); }),
+        shoe: new THREE.MeshLambertMaterial({ color: 0x1e293b }),
+        bag: new THREE.MeshLambertMaterial({ color: 0x374151 }),
+        policeShirt: new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }),
+        policePants: new THREE.MeshLambertMaterial({ color: 0x0f172a }),
+        policeHat: new THREE.MeshLambertMaterial({ color: 0x1e3a8a }),
+        gold: new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
+      };
+    }
+
+    var g = new THREE.Group();
+    g.add(makeGroundShadow(0.4, 0.4));
+
+    var skinM = npcMats.skins[Math.floor(Math.random() * npcMats.skins.length)];
+    var shirtM = isPolice ? npcMats.policeShirt : npcMats.shirts[Math.floor(Math.random() * npcMats.shirts.length)];
+    var pantsM = isPolice ? npcMats.policePants : npcMats.pants[Math.floor(Math.random() * npcMats.pants.length)];
+    var hairM = npcMats.hairs[Math.floor(Math.random() * npcMats.hairs.length)];
+
+    var torso = new THREE.Mesh(npcGeos.torso, shirtM);
+    torso.scale.set(1.1, 1, 0.74);
+    torso.position.set(0, 1.14, 0);
+    g.add(torso);
+
+    var head = new THREE.Mesh(npcGeos.head, skinM);
+    head.scale.set(0.95, 1.15, 1.0);
+    head.position.set(0, 1.54, 0);
+    g.add(head);
+
+    if (isPolice) {
+      var belt = new THREE.Mesh(npcGeos.belt, npcMats.shoe);
+      belt.position.set(0, 0.91, 0);
+      g.add(belt);
+      var badge = new THREE.Mesh(npcGeos.badge, npcMats.gold);
+      badge.position.set(0.08, 1.24, -0.13);
+      g.add(badge);
+      var cap = new THREE.Mesh(npcGeos.hatCrown, npcMats.policeHat);
+      cap.position.set(0, 1.65, 0);
+      g.add(cap);
+      var visor = new THREE.Mesh(npcGeos.hatVisor, npcMats.shoe);
+      visor.position.set(0, 1.62, -0.10);
+      g.add(visor);
+    } else {
+      var hair = new THREE.Mesh(npcGeos.hair, hairM);
+      hair.rotation.x = 0.35;
+      hair.position.set(0, 1.55, 0.01);
+      g.add(hair);
+      if (Math.random() < 0.38) {
+        var hatM = npcMats.hats[Math.floor(Math.random() * npcMats.hats.length)];
+        var pCap = new THREE.Mesh(npcGeos.hatCrown, hatM);
+        pCap.position.set(0, 1.64, 0);
+        g.add(pCap);
+      }
+      if (Math.random() < 0.30) {
+        var bag = new THREE.Mesh(npcGeos.bag, npcMats.bag);
+        bag.position.set(0, 1.16, 0.15);
+        g.add(bag);
+      }
+    }
+
+    function makeNPCArm(side) {
+      var sh = new THREE.Group();
+      sh.position.set(side * 0.23, 1.35, 0);
+      var ua = new THREE.Mesh(npcGeos.upperArm, shirtM);
+      ua.position.set(0, -0.12, 0);
+      sh.add(ua);
+      var el = new THREE.Group();
+      el.position.set(0, -0.24, 0);
+      sh.add(el);
+      var fa = new THREE.Mesh(npcGeos.forearm, skinM);
+      fa.position.set(0, -0.11, 0);
+      el.add(fa);
+      g.add(sh);
+      return { shoulder: sh, elbow: el };
+    }
+
+    function makeNPCLeg(side) {
+      var hip = new THREE.Group();
+      hip.position.set(side * 0.095, 0.86, 0);
+      var th = new THREE.Mesh(npcGeos.thigh, pantsM);
+      th.position.set(0, -0.20, 0);
+      hip.add(th);
+      var kn = new THREE.Group();
+      kn.position.set(0, -0.40, 0);
+      hip.add(kn);
+      var sh = new THREE.Mesh(npcGeos.shin, pantsM);
+      sh.position.set(0, -0.19, 0);
+      kn.add(sh);
+      var shoe = new THREE.Mesh(npcGeos.shoe, npcMats.shoe);
+      shoe.position.set(0, -0.41, -0.025);
+      kn.add(shoe);
+      g.add(hip);
+      return { hip: hip, knee: kn };
+    }
+
+    return {
+      root: g,
+      leftArm: makeNPCArm(-1),
+      rightArm: makeNPCArm(1),
+      leftLeg: makeNPCLeg(-1),
+      rightLeg: makeNPCLeg(1)
+    };
+  }
+
+  /* =========================================================================
+     CONSTRUÇÃO DE VEÍCULOS LOW-POLY (FRENTE = -Z)
+     ========================================================================= */
+  function createCarMesh(type) {
+    var root = new THREE.Group();
+    root.add(makeGroundShadow(1.35, 2.35));
+
+    var palette = {
+      sports: { color: 0xef4444, h: 0.56, cabH: 0.48, len: 4.3, w: 1.95 },
+      sedan:  { color: 0x3b82f6, h: 0.62, cabH: 0.55, len: 4.2, w: 1.90 },
+      suv:    { color: 0x10b981, h: 0.72, cabH: 0.64, len: 4.4, w: 2.02 },
+      police: { color: 0x111827, h: 0.62, cabH: 0.56, len: 4.3, w: 1.94 }
+    }[type || 'sedan'];
+
+    if (type === 'sedan') {
+      palette.color = [0x3b82f6, 0xeab308, 0x94a3b8, 0x8b5cf6][Math.floor(Math.random() * 4)];
+    }
+
+    var bodyMat = new THREE.MeshLambertMaterial({ color: palette.color });
+    var glassMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    var bumperMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    var wheelMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    var rimMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+    var cabMat = type === 'police' ? new THREE.MeshLambertMaterial({ color: 0xf8fafc }) : bodyMat;
+    var doorMat = type === 'police' ? new THREE.MeshLambertMaterial({ color: 0xf8fafc }) : null;
+
+    // Chassi / Carroceria
+    var chassis = new THREE.Mesh(new THREE.BoxGeometry(palette.w, palette.h, palette.len), bodyMat);
+    chassis.position.set(0, 0.34 + palette.h * 0.5, 0);
+    root.add(chassis);
+
+    // Portas brancas na viatura
+    if (type === 'police') {
+      var doorPatch = new THREE.Mesh(
+        new THREE.BoxGeometry(palette.w + 0.03, palette.h * 0.88, 1.5),
+        doorMat
+      );
+      doorPatch.position.set(0, 0.34 + palette.h * 0.5, 0.05);
+      root.add(doorPatch);
+    }
+
+    // Cabine
+    var cabLen = type === 'suv' ? palette.len * 0.58 : palette.len * 0.48;
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(palette.w * 0.84, palette.cabH, cabLen), cabMat);
+    cabin.position.set(0, 0.34 + palette.h + palette.cabH * 0.5 - 0.02, 0.22);
+    root.add(cabin);
+
+    // Vidros (para-brisa + traseiro + laterais)
+    var windShield = new THREE.Mesh(new THREE.BoxGeometry(palette.w * 0.78, palette.cabH * 0.72, cabLen + 0.04), glassMat);
+    windShield.position.copy(cabin.position);
+    root.add(windShield);
+
+    // Faróis dianteiros (-Z) e lanternas traseiras (+Z)
+    var headMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    var tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    var frontZ = -palette.len * 0.5 - 0.01;
+    var rearZ = palette.len * 0.5 + 0.01;
+    var lightY = 0.42 + palette.h * 0.4;
+
+    var carLights = [];
+    for (var s = -1; s <= 1; s += 2) {
+      var hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.05), headMat);
+      hl.position.set(s * (palette.w * 0.34), lightY, frontZ);
+      root.add(hl);
+      carLights.push(hl);
+
+      var tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.05), tailMat);
+      tl.position.set(s * (palette.w * 0.34), lightY, rearZ);
+      root.add(tl);
+      carLights.push(tl);
+    }
+
+    // Facho duplo de farol para o modo noite
+    var coneGeo = new THREE.ConeGeometry(1.1, 8.2, 8, 1, true);
+    var coneMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    var headConeGroup = new THREE.Group();
+    for (var hc = -1; hc <= 1; hc += 2) {
+      var beam = new THREE.Mesh(coneGeo, coneMat);
+      beam.rotation.x = -Math.PI / 2 - 0.06;
+      beam.position.set(hc * (palette.w * 0.32), 0.44, -palette.len * 0.5 - 3.9);
+      headConeGroup.add(beam);
+    }
+    headConeGroup.visible = nightMode;
+    root.add(headConeGroup);
+    carHeadlightCones.push(headConeGroup);
+
+    // Para-choques
+    var fBump = new THREE.Mesh(new THREE.BoxGeometry(palette.w + 0.04, 0.18, 0.12), bumperMat);
+    fBump.position.set(0, 0.32, frontZ);
+    root.add(fBump);
+
+    // Giroflex policial
+    var sirenRed = null;
+    var sirenBlue = null;
+    if (type === 'police') {
+      var barY = 0.34 + palette.h + palette.cabH + 0.06;
+      sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.13, 0.22), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+      sirenRed.position.set(-0.26, barY, 0.22);
+      sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.13, 0.22), new THREE.MeshBasicMaterial({ color: 0x2277ff }));
+      sirenBlue.position.set(0.26, barY, 0.22);
+      root.add(sirenRed, sirenBlue);
+    }
+
+    // 4 Rodas
+    var wheels = [];
+    var wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 10);
+    var rimGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.27, 8);
+    var wheelOffsets = [
+      [-palette.w * 0.48, 0.36, -palette.len * 0.31],
+      [ palette.w * 0.48, 0.36, -palette.len * 0.31],
+      [-palette.w * 0.48, 0.36,  palette.len * 0.31],
+      [ palette.w * 0.48, 0.36,  palette.len * 0.31]
+    ];
+    for (var wi = 0; wi < wheelOffsets.length; wi++) {
+      var wg = new THREE.Group();
+      wg.rotation.order = 'YXZ';
+      wg.position.set(wheelOffsets[wi][0], wheelOffsets[wi][1], wheelOffsets[wi][2]);
+      var tire = new THREE.Mesh(wheelGeo, wheelMat);
+      tire.rotation.z = Math.PI / 2;
+      var rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wg.add(tire, rim);
+      root.add(wg);
+      wheels.push(wg);
+    }
+
+    var paintMats = [
+      { mat: bodyMat, orig: palette.color },
+      { mat: rimMat, orig: 0xcbd5e1 },
+      { mat: glassMat, orig: 0x1e293b }
+    ];
+    if (cabMat !== bodyMat) paintMats.push({ mat: cabMat, orig: 0xf8fafc });
+    if (doorMat) paintMats.push({ mat: doorMat, orig: 0xf8fafc });
+
+    return {
+      root: root,
+      wheels: wheels,
+      headCone: headConeGroup,
+      carLights: carLights,
+      sirenRed: sirenRed,
+      sirenBlue: sirenBlue,
+      paintMats: paintMats,
+      halfLen: palette.len * 0.5
+    };
+  }
+
+  /* =========================================================================
+     ESTADO DO JOGO, ARMAS, VEÍCULOS, NPCS, PICKUPS E MISSÃO
+     ========================================================================= */
+  var WEAPONS = [
+    { id: 'fist',    name: 'Punhos',   desc: 'Dano 28 • Corpo-a-corpo',   damage: 28, cooldown: 0.35, range: 2.6,  spread: 0,    pellets: 1, ammo: Infinity, unlocked: true },
+    { id: 'pistol',  name: 'Pistola',  desc: 'Dano 34 • Precisa',         damage: 34, cooldown: 0.28, range: 48,   spread: 0.02, pellets: 1, ammo: 45,       unlocked: true },
+    { id: 'shotgun', name: 'Escopeta', desc: 'Dano 24x5 • Curto alcance', damage: 24, cooldown: 0.65, range: 26,   spread: 0.14, pellets: 5, ammo: 24,       unlocked: false },
+    { id: 'rifle',   name: 'Rifle',    desc: 'Dano 30 • Automático',      damage: 30, cooldown: 0.12, range: 58,   spread: 0.03, pellets: 1, ammo: 120,      unlocked: false }
+  ];
+
+  var gameRunning = false;
+  var gameTime = 0;
+  var godModeCheat = false;
+  var infiniteTurboCheat = false;
+  var toastTimer = 0;
+
+  var player = {
+    x: 0, y: 0, z: 12,
+    vx: 0, vy: 0, vz: 0,
+    yaw: 0,
+    hp: 100,
+    armor: 50,
+    cash: 500,
+    wanted: 0,
+    wantedTimer: 0,
+    weaponIdx: 1, // Começa com Pistola desbloqueada
+    fireCooldown: 0,
+    punchAnim: 0,
+    walkCycle: 0,
+    inCar: null,
+    lastCar: null,
+    insideStore: null,
+    wastedTimer: 0,
+    meshObj: null
+  };
+
+  var camState = {
+    yaw: 0,
+    pitch: 0.34,
+    dist: 4.8,
+    posInitialized: false
+  };
+
+  var vehicles = [];
+  var npcs = [];
+  var bullets = [];
+  var particles = [];
+  var pickups = [];
+  var mission = {
+    x: 42, z: -21,
+    markerMesh: null,
+    diamondMesh: null,
+    countDone: 0
+  };
+
+  /* =========================================================================
+     CONTROLES (JOYSTICK VIRTUAL + ARRASTO CÂMERA + TECLADO + BOTÕES)
+     ========================================================================= */
+  var input = {
+    joyX: 0, // -1 (esq) a +1 (dir)
+    joyY: 0, // -1 (cima/frente) a +1 (baixo/trás)
+    sprint: false,
+    shoot: false,
+    keys: {}
+  };
+
+  var joyPointerId = null;
+  var camPointerId = null;
+  var camLastX = 0;
+  var camLastY = 0;
+
+  function updateJoystickFromClient(clientX, clientY) {
+    var rect = joystickZone.getBoundingClientRect();
+    var cx = rect.left + rect.width * 0.5;
+    var cy = rect.top + rect.height * 0.5;
+    var maxR = 44;
+    var dx = clientX - cx;
+    var dy = clientY - cy;
+    var len = Math.hypot(dx, dy);
+    if (len > maxR) {
+      dx = (dx / len) * maxR;
+      dy = (dy / len) * maxR;
+    }
+    input.joyX = dx / maxR;
+    input.joyY = dy / maxR;
+    joystickKnob.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))';
+  }
+
+  function resetJoystick() {
+    joyPointerId = null;
+    input.joyX = 0;
+    input.joyY = 0;
+    joystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  function setupControls() {
+    // Joystick esquerdo (Pointer Events com captura por ID para multi-touch real)
+    joystickZone.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      SoundFX.init();
+      joyPointerId = e.pointerId;
+      try { joystickZone.setPointerCapture(e.pointerId); } catch (err) {}
+      updateJoystickFromClient(e.clientX, e.clientY);
+    });
+    joystickZone.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystickFromClient(e.clientX, e.clientY);
+    });
+    joystickZone.addEventListener('pointerup', function (e) {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+    joystickZone.addEventListener('pointercancel', function (e) {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+
+    // Arrastar na direita gira a câmera
+    cameraTouchArea.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      SoundFX.init();
+      camPointerId = e.pointerId;
+      camLastX = e.clientX;
+      camLastY = e.clientY;
+      try { cameraTouchArea.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    cameraTouchArea.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== camPointerId) return;
+      e.preventDefault();
+      var dx = e.clientX - camLastX;
+      var dy = e.clientY - camLastY;
+      camLastX = e.clientX;
+      camLastY = e.clientY;
+      // Arrastar para a direita gira câmera para a direita (sem inversão)
+      camState.yaw = wrapAngle(camState.yaw - dx * 0.0062);
+      camState.pitch = clamp(camState.pitch + dy * 0.0045, 0.14, 1.12);
+    });
+    cameraTouchArea.addEventListener('pointerup', function (e) {
+      if (e.pointerId === camPointerId) camPointerId = null;
+    });
+    cameraTouchArea.addEventListener('pointercancel', function (e) {
+      if (e.pointerId === camPointerId) camPointerId = null;
+    });
+
+    // Botões de ação
+    btnSprint.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      input.sprint = true;
+      btnSprint.classList.add('pressed');
+    });
+    btnSprint.addEventListener('pointerup', function () {
+      input.sprint = false;
+      btnSprint.classList.remove('pressed');
+    });
+    btnSprint.addEventListener('pointercancel', function () {
+      input.sprint = false;
+      btnSprint.classList.remove('pressed');
+    });
+
+    btnShoot.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      SoundFX.init();
+      input.shoot = true;
+      btnShoot.classList.add('pressed');
+    });
+    btnShoot.addEventListener('pointerup', function () {
+      input.shoot = false;
+      btnShoot.classList.remove('pressed');
+    });
+    btnShoot.addEventListener('pointercancel', function () {
+      input.shoot = false;
+      btnShoot.classList.remove('pressed');
+    });
+
+    btnEnter.addEventListener('click', function () {
+      SoundFX.init();
+      toggleEnterExitCar();
+    });
+    btnWeapons.addEventListener('click', function () {
+      SoundFX.init();
+      openWeaponModal();
+    });
+    closeWeaponModalBtn.addEventListener('click', function () {
+      weaponModal.classList.remove('open');
+    });
+
+    btnBuy.addEventListener('click', function () {
+      SoundFX.init();
+      if (nearStore) openShopModal(nearStore);
+    });
+    closeShopModalBtn.addEventListener('click', function () {
+      shopModal.classList.remove('open');
+    });
+
+    btnCheats.addEventListener('click', function () {
+      SoundFX.init();
+      cheatModal.classList.add('open');
+    });
+    closeCheatModalBtn.addEventListener('click', function () {
+      cheatModal.classList.remove('open');
+    });
+
+    btnNight.addEventListener('click', function () {
+      SoundFX.init();
+      toggleNightMode();
+    });
+    btnSound.addEventListener('click', function () {
+      SoundFX.init();
+      SoundFX.enabled = !SoundFX.enabled;
+      btnSound.textContent = SoundFX.enabled ? '🔊 SOM' : '🔇 MUDO';
+      showToast(SoundFX.enabled ? 'Som ativado' : 'Som desligado');
+    });
+
+    // Botões de cheats prontos
+    cheatListEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-cheat]');
+      if (!btn) return;
+      applyCheat(btn.getAttribute('data-cheat'));
+    });
+    cheatApplyBtn.addEventListener('click', function () {
+      var code = (cheatInput.value || '').trim().toUpperCase();
+      cheatInput.value = '';
+      if (code === 'VIDA' || code === 'VIDAINFINITA' || code === 'GOD' || code === 'HEAL') applyCheat('god');
+      else if (code === 'TURBO' || code === 'VELOZ' || code === 'CAOS') applyCheat('turbo');
+      else if (code === 'POLICIA' || code === 'PAZ' || code === 'LIMPAR') applyCheat('clear');
+      else if (code === 'GRANA' || code === 'DINHEIRO' || code === 'MONEY') applyCheat('money');
+      else if (code === 'ARMAS' || code === 'GUNS') applyCheat('weapons');
+      else if (code === 'CARRO') applyCheat('sportcar');
+      else showToast('Código inválido! Use VIDA, TURBO, POLICIA, GRANA, ARMAS');
+    });
+
+    // Teclado (WASD, Setas, Shift, E, F, Q, N)
+    window.addEventListener('keydown', function (e) {
+      if (document.activeElement === cheatInput) return;
+      var k = e.code;
+      input.keys[k] = true;
+      if (!gameRunning) return;
+      if (k === 'KeyE') {
+        if (nearStore && !player.inCar) {
+          var hasCloseCar = false;
+          for (var ci = 0; ci < vehicles.length; ci++) {
+            if (!vehicles[ci].destroyed && distSq2D(player.x, player.z, vehicles[ci].x, vehicles[ci].z) < 17.64) {
+              hasCloseCar = true;
+              break;
+            }
+          }
+          if (!hasCloseCar) {
+            openShopModal(nearStore);
+            return;
+          }
+        }
+        toggleEnterExitCar();
+      } else if (k === 'KeyB') {
+        if (nearStore && !player.inCar) openShopModal(nearStore);
+      } else if (k === 'KeyQ') {
+        if (weaponModal.classList.contains('open')) weaponModal.classList.remove('open');
+        else openWeaponModal();
+      } else if (k === 'KeyN') toggleNightMode();
+      else if (k === 'KeyF') input.shoot = true;
+    });
+    window.addEventListener('keyup', function (e) {
+      input.keys[e.code] = false;
+      if (e.code === 'KeyF') input.shoot = false;
+    });
+  }
+
+  /* =========================================================================
+     AÇÕES DE INTERFACE, CHEATS, MODO NOITE E ARMAS
+     ========================================================================= */
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = 2.4;
+  }
+
+  function toggleNightMode() {
+    nightMode = !nightMode;
+    if (nightMode) {
+      scene.background.setHex(0x050814);
+      scene.fog.color.setHex(0x050814);
+      hemiLight.color.setHex(0x3b4d7a);
+      hemiLight.groundColor.setHex(0x090d16);
+      hemiLight.intensity = 0.42;
+      dirLight.color.setHex(0x93c5fd);
+      dirLight.intensity = 0.28;
+      btnNight.textContent = '☀️ SOL';
+      btnNight.classList.add('active');
+    } else {
+      scene.background.setHex(0x87ceeb);
+      scene.fog.color.setHex(0x87ceeb);
+      hemiLight.color.setHex(0xeef6ff);
+      hemiLight.groundColor.setHex(0x3b4252);
+      hemiLight.intensity = 0.85;
+      dirLight.color.setHex(0xfff4dc);
+      dirLight.intensity = 0.85;
+      btnNight.textContent = '🌙 LUA';
+      btnNight.classList.remove('active');
+    }
+    if (moonGroup) moonGroup.visible = nightMode;
+    if (starField) starField.visible = nightMode;
+    if (lampHalosGroup) lampHalosGroup.visible = nightMode;
+    if (sharedBulbMat) sharedBulbMat.color.setHex(nightMode ? 0xfef08a : 0x94a3b8);
+    for (var i = 0; i < buildingMaterials.length; i++) {
+      buildingMaterials[i].emissiveIntensity = nightMode ? 0.95 : 0;
+    }
+    for (var k = 0; k < carHeadlightCones.length; k++) {
+      carHeadlightCones[k].visible = nightMode;
+    }
+    showToast(nightMode ? 'Modo Noite ativado!' : 'Modo Dia ativado!');
+  }
+
+  function openWeaponModal() {
+    weaponListEl.innerHTML = '';
+    for (var i = 0; i < WEAPONS.length; i++) {
+      (function (idx) {
+        var w = WEAPONS[idx];
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'card-btn' + (player.weaponIdx === idx ? ' selected' : '') + (!w.unlocked ? ' locked' : '');
+        var ammoTxt = w.ammo === Infinity ? 'Infinita' : (w.unlocked ? (w.ammo + ' balas') : 'Bloqueada (Loja de Armas)');
+        btn.innerHTML = '<span class="title">' + w.name + '</span><span class="sub">' + w.desc + ' • ' + ammoTxt + '</span>';
+        btn.addEventListener('click', function () {
+          if (!w.unlocked) {
+            showToast('Compre ' + w.name + ' na Loja de Armas ou ache munição!');
+            return;
+          }
+          selectWeapon(idx);
+          weaponModal.classList.remove('open');
+        });
+        weaponListEl.appendChild(btn);
+      })(i);
+    }
+    weaponModal.classList.add('open');
+  }
+
+  var SHOP_CATALOG = {
+    guns: [
+      { id: 'ammo_pistol', title: '🔫 Munição Pistola', sub: '+30 balas para Pistola', price: 100 },
+      { id: 'buy_shotgun', title: '💥 Escopeta', sub: 'Desbloqueia / +20 cartuchos', price: 280 },
+      { id: 'buy_rifle',   title: '🎯 Rifle Tático', sub: 'Desbloqueia / +60 balas', price: 420 },
+      { id: 'buy_vest',    title: '🦺 Colete Balístico', sub: 'Restaura Colete para 100%', price: 180 }
+    ],
+    market: [
+      { id: 'snack',   title: '🍔 Lanche Rápido', sub: '+40 de Vida', price: 60 },
+      { id: 'medkit',  title: '🩺 Kit Médico', sub: 'Restaura Vida para 100%', price: 140 },
+      { id: 'vest_lt', title: '🛡️ Colete Leve', sub: '+50 de Colete', price: 110 },
+      { id: 'combo',   title: '⭐ Combo Sobrevivência', sub: 'Vida 100% + Colete 100%', price: 220 }
+    ],
+    garage: [
+      { id: 'repair',   title: '🔧 Reparar Veículo', sub: 'Conserta seu carro próximo (100% HP)', price: 120 },
+      { id: 'turbo',    title: '⚡ Kit Motor Turbo', sub: '+30% Velocidade e Aceleração', price: 300 },
+      { id: 'armorcar', title: '🛡️ Blindagem Veicular', sub: '+120 HP Máximo no veículo', price: 260 },
+      { id: 'sport',    title: '🏎️ Carro Esportivo', sub: 'Entrega esportivo na porta', price: 450 }
+    ]
+  };
+
+  function findGarageTargetCar(store) {
+    if (player.lastCar && !player.lastCar.destroyed && distSq2D(store.doorX, store.doorZ, player.lastCar.x, player.lastCar.z) < 30 * 30) {
+      return player.lastCar;
+    }
+    var best = null;
+    var bestD2 = 28 * 28;
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i];
+      if (v.destroyed) continue;
+      var d2 = distSq2D(store.doorX, store.doorZ, v.x, v.z);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  function buyShopItem(store, item) {
+    if (player.cash < item.price) {
+      SoundFX.playError();
+      showToast('Dinheiro insuficiente! Precisa de $ ' + item.price);
+      return;
+    }
+
+    if (item.id === 'repair' || item.id === 'turbo' || item.id === 'armorcar') {
+      var car = findGarageTargetCar(store);
+      if (!car) {
+        SoundFX.playError();
+        showToast('Estacione um veículo perto da Oficina Turbo!');
+        return;
+      }
+      player.cash -= item.price;
+      if (item.id === 'repair') {
+        car.hp = car.maxHp;
+        showToast('Veículo reparado 100%!');
+      } else if (item.id === 'turbo') {
+        if (!car.turboUpgraded) {
+          car.maxSpeed *= 1.30;
+          car.accel *= 1.30;
+          car.turboUpgraded = true;
+        }
+        showToast('Kit Turbo instalado no ' + car.type.toUpperCase() + '!');
+      } else if (item.id === 'armorcar') {
+        car.maxHp += 120;
+        car.hp = car.maxHp;
+        showToast('Blindagem instalada (+120 HP)!');
+      }
+    } else if (item.id === 'sport') {
+      player.cash -= item.price;
+      var sx = store.doorX + 3.2;
+      var sz = store.doorZ;
+      var sp = { x: sx, z: sz };
+      resolveCircleWorldCollision(sp, 1.5);
+      var newCar = spawnVehicle('sports', sp.x, sp.z, 0, false);
+      player.lastCar = newCar;
+      showToast('Esportivo entregue na porta da Oficina!');
+    } else if (item.id === 'ammo_pistol') {
+      player.cash -= item.price;
+      WEAPONS[1].unlocked = true;
+      WEAPONS[1].ammo += 30;
+      selectWeapon(1);
+      showToast('+30 balas de Pistola!');
+    } else if (item.id === 'buy_shotgun') {
+      player.cash -= item.price;
+      WEAPONS[2].unlocked = true;
+      WEAPONS[2].ammo += 20;
+      selectWeapon(2);
+      showToast('Escopeta pronta (+20 cartuchos)!');
+    } else if (item.id === 'buy_rifle') {
+      player.cash -= item.price;
+      WEAPONS[3].unlocked = true;
+      WEAPONS[3].ammo += 60;
+      selectWeapon(3);
+      showToast('Rifle Tático pronto (+60 balas)!');
+    } else if (item.id === 'buy_vest') {
+      player.cash -= item.price;
+      player.armor = 100;
+      showToast('Colete Balístico 100%!');
+    } else if (item.id === 'snack') {
+      player.cash -= item.price;
+      player.hp = Math.min(100, player.hp + 40);
+      showToast('+40 de Vida!');
+    } else if (item.id === 'medkit') {
+      player.cash -= item.price;
+      player.hp = 100;
+      showToast('Vida restaurada 100%!');
+    } else if (item.id === 'vest_lt') {
+      player.cash -= item.price;
+      player.armor = Math.min(100, player.armor + 50);
+      showToast('+50 de Colete!');
+    } else if (item.id === 'combo') {
+      player.cash -= item.price;
+      player.hp = 100;
+      player.armor = 100;
+      showToast('Combo Completo: Vida e Colete 100%!');
+    }
+
+    SoundFX.playCash();
+    updateHUDStats();
+    openShopModal(store);
+  }
+
+  function openShopModal(store) {
+    if (!store) return;
+    shopTitleEl.textContent = store.name;
+    shopCashEl.textContent = 'Seu dinheiro: $ ' + Math.floor(player.cash);
+    shopListEl.innerHTML = '';
+    var items = SHOP_CATALOG[store.id] || [];
+    for (var i = 0; i < items.length; i++) {
+      (function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'card-btn' + (player.cash < item.price ? ' locked' : '');
+        btn.innerHTML = '<span class="title">' + item.title + ' — $ ' + item.price + '</span><span class="sub">' + item.sub + '</span>';
+        btn.addEventListener('click', function () {
+          buyShopItem(store, item);
+        });
+        shopListEl.appendChild(btn);
+      })(items[i]);
+    }
+    shopModal.classList.add('open');
+  }
+
+  function selectWeapon(idx) {
+    player.weaponIdx = idx;
+    var activeId = WEAPONS[idx].id;
+    var wm = player.meshObj.weaponMeshes;
+    for (var key in wm) {
+      if (Object.prototype.hasOwnProperty.call(wm, key)) {
+        wm[key].visible = (key === activeId);
+      }
+    }
+    updateHUDStats();
+  }
+
+  function applyCheat(type) {
+    var godBtn = document.getElementById('cheat-btn-god');
+    var turboBtn = document.getElementById('cheat-btn-turbo');
+    if (type === 'god' || type === 'heal') {
+      godModeCheat = !godModeCheat;
+      player.hp = 100;
+      player.armor = 100;
+      if (godBtn) godBtn.classList.toggle('selected', godModeCheat);
+      showToast(godModeCheat ? 'CHEAT: Vida Infinita ATIVADA!' : 'Vida Infinita desativada');
+    } else if (type === 'turbo' || type === 'chaos') {
+      infiniteTurboCheat = !infiniteTurboCheat;
+      if (turboBtn) turboBtn.classList.toggle('selected', infiniteTurboCheat);
+      showToast(infiniteTurboCheat ? 'CHEAT: Turbo Infinito ATIVADO!' : 'Turbo Infinito desativado');
+    } else if (type === 'weapons') {
+      for (var i = 0; i < WEAPONS.length; i++) {
+        WEAPONS[i].unlocked = true;
+        if (WEAPONS[i].ammo !== Infinity) {
+          WEAPONS[i].ammo = Math.max(WEAPONS[i].ammo, WEAPONS[i].id === 'shotgun' ? 48 : 180);
+        }
+      }
+      showToast('CHEAT: Todas as armas liberadas!');
+    } else if (type === 'clear') {
+      player.wanted = 0;
+      player.wantedTimer = 0;
+      for (var vi = 0; vi < vehicles.length; vi++) {
+        if (vehicles[vi].isChasePolice) {
+          vehicles[vi].isChasePolice = false;
+          vehicles[vi].isTraffic = true;
+        }
+      }
+      showToast('CHEAT: Polícia removida!');
+    } else if (type === 'sportcar') {
+      var fx = -Math.sin(player.yaw);
+      var fz = -Math.cos(player.yaw);
+      var spawnPos = {
+        x: clamp(player.x + fx * 3.4, -CITY_LIMIT + 5, CITY_LIMIT - 5),
+        z: clamp(player.z + fz * 3.4, -CITY_LIMIT + 5, CITY_LIMIT - 5)
+      };
+      resolveCircleWorldCollision(spawnPos, 1.6);
+      spawnVehicle('sports', spawnPos.x, spawnPos.z, player.yaw, false);
+      showToast('CHEAT: Carro Esportivo invocado!');
+    } else if (type === 'money') {
+      player.cash += 5000;
+      showToast('CHEAT: +$ 5.000 na conta!');
+    }
+    SoundFX.playPickup();
+    updateHUDStats();
+    cheatModal.classList.remove('open');
+  }
+
+  /* =========================================================================
+     COLISÃO CÍRCULO vs PRÉDIOS (AABB)
+     ========================================================================= */
+  function resolveCircleWorldCollision(pos, radius) {
+    pos.x = clamp(pos.x, -CITY_LIMIT, CITY_LIMIT);
+    pos.z = clamp(pos.z, -CITY_LIMIT, CITY_LIMIT);
+
+    var collided = false;
+    for (var i = 0; i < worldColliders.length; i++) {
+      var b = worldColliders[i];
+      var closestX = clamp(pos.x, b.minX, b.maxX);
+      var closestZ = clamp(pos.z, b.minZ, b.maxZ);
+      var dx = pos.x - closestX;
+      var dz = pos.z - closestZ;
+      var d2 = dx * dx + dz * dz;
+      if (d2 < radius * radius) {
+        if (d2 > 0.00001) {
+          var d = Math.sqrt(d2);
+          var push = radius - d;
+          pos.x += (dx / d) * push;
+          pos.z += (dz / d) * push;
+        } else {
+          // Dentro do box: empurra para a borda mais próxima
+          var dl = Math.abs(pos.x - b.minX);
+          var dr = Math.abs(b.maxX - pos.x);
+          var dt = Math.abs(pos.z - b.minZ);
+          var db = Math.abs(b.maxZ - pos.z);
+          var m = Math.min(dl, dr, dt, db);
+          if (m === dl) pos.x = b.minX - radius;
+          else if (m === dr) pos.x = b.maxX + radius;
+          else if (m === dt) pos.z = b.minZ - radius;
+          else pos.z = b.maxZ + radius;
+        }
+        collided = true;
+      }
+    }
+    return collided;
+  }
+
+  function pointInsideBuilding(x, z) {
+    for (var i = 0; i < worldColliders.length; i++) {
+      var b = worldColliders[i];
+      if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
+    }
+    return false;
+  }
+
+  /* =========================================================================
+     VEÍCULOS & TRÁFEGO
+     ========================================================================= */
+  function spawnVehicle(type, x, z, yaw, isTraffic) {
+    var meshObj = createCarMesh(type);
+    meshObj.root.position.set(x, 0, z);
+    meshObj.root.rotation.y = yaw;
+    scene.add(meshObj.root);
+
+    var stats = {
+      sports: { maxSpeed: 31, accel: 22, hp: 160, turn: 2.6 },
+      sedan:  { maxSpeed: 23, accel: 16, hp: 140, turn: 2.3 },
+      suv:    { maxSpeed: 21, accel: 15, hp: 200, turn: 2.0 },
+      police: { maxSpeed: 27, accel: 20, hp: 175, turn: 2.5 }
+    }[type || 'sedan'];
+
+    var v = {
+      type: type || 'sedan',
+      x: x, y: 0, z: z,
+      vy: 0,
+      yaw: yaw,
+      speed: 0,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      maxSpeed: stats.maxSpeed,
+      accel: stats.accel,
+      turnRate: stats.turn,
+      isTraffic: !!isTraffic,
+      isPolice: type === 'police',
+      isChasePolice: false,
+      turnCooldown: 0,
+      fireTimer: 1.0,
+      destroyed: false,
+      respawnTimer: 0,
+      driver: null,
+      meshObj: meshObj
+    };
+    vehicles.push(v);
+    return v;
+  }
+
+  function initVehiclesAndEntities() {
+    // Carros estacionados perto da praça e quarteirões
+    spawnVehicle('sports', 16.5, 8, 0, false);
+    spawnVehicle('sedan', -16.5, -10, Math.PI, false);
+    spawnVehicle('suv', 21, -38, Math.PI / 2, false);
+    spawnVehicle('police', -21, 36, -Math.PI / 2, false);
+
+    // Carros de tráfego nas avenidas (8 veículos circulando)
+    var avenues = [-63, -21, 21, 63];
+    for (var i = 0; i < 8; i++) {
+      var horizontal = (i % 2 === 0);
+      var lane = avenues[i % avenues.length];
+      var pos = -72 + i * 21;
+      var tType = (i === 7) ? 'police' : ((i % 3 === 0) ? 'suv' : (i % 4 === 0 ? 'sports' : 'sedan'));
+      var dir = (i % 4 < 2) ? 1 : -1;
+      if (horizontal) {
+        spawnVehicle(tType, pos, lane + dir * 2.8, dir > 0 ? -Math.PI / 2 : Math.PI / 2, true);
+      } else {
+        spawnVehicle(tType, lane - dir * 2.8, pos, dir > 0 ? 0 : Math.PI, true);
+      }
+    }
+
+    // 24 Pedestres variados nas calçadas
+    for (var p = 0; p < 24; p++) {
+      spawnNPC(false);
+    }
+
+    // Pickups iniciais
+    spawnPickup('cash', 8, 8);
+    spawnPickup('ammo', -8, -8);
+    spawnPickup('health', 0, -13);
+    spawnPickup('armor', -21, 21);
+
+    // Marcador Amarelo de Missão (cilindro + diamante flutuante)
+    var ring = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.7, 1.7, 5.2, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.position.set(mission.x, 2.6, mission.z);
+    scene.add(ring);
+    mission.markerMesh = ring;
+
+    var diamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.85, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    diamond.position.set(mission.x, 4.3, mission.z);
+    scene.add(diamond);
+    mission.diamondMesh = diamond;
+
+    placeNextMission();
+  }
+
+  function toggleEnterExitCar() {
+    if (player.wastedTimer > 0) return;
+
+    if (player.inCar) {
+      // Sair do carro pela porta esquerda ou direita livre
+      var car = player.inCar;
+      var rightX = Math.cos(car.yaw);
+      var rightZ = -Math.sin(car.yaw);
+      var exitPos = { x: car.x - rightX * 2.1, z: car.z - rightZ * 2.1 };
+      resolveCircleWorldCollision(exitPos, 0.4);
+      player.x = exitPos.x;
+      player.z = exitPos.z;
+      player.y = 0;
+      player.vy = 0;
+      player.yaw = car.yaw;
+      player.inCar = null;
+      car.driver = null;
+      player.meshObj.root.visible = true;
+      camState.dist = 4.8;
+      btnEnter.textContent = 'ENTRAR';
+      btnSprint.textContent = 'CORRER';
+      speedoEl.classList.remove('show');
+      return;
+    }
+
+    // Procurar carro mais próximo até 4.2m
+    var bestCar = null;
+    var bestD2 = 4.2 * 4.2;
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i];
+      if (v.destroyed) continue;
+      var d2 = distSq2D(player.x, player.z, v.x, v.z);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestCar = v;
+      }
+    }
+    if (bestCar) {
+      player.inCar = bestCar;
+      player.lastCar = bestCar;
+      bestCar.driver = 'player';
+      bestCar.isTraffic = false;
+      player.meshObj.root.visible = false;
+      camState.dist = 7.4;
+      btnEnter.textContent = 'SAIR';
+      btnSprint.textContent = 'TURBO';
+      speedoEl.classList.add('show');
+      if (bestCar.isPolice) {
+        addWanted(1, 'Você roubou uma viatura!');
+      } else {
+        showToast('Dirigindo ' + bestCar.type.toUpperCase());
+      }
+    }
+  }
+
+  /* =========================================================================
+     NPCS (PEDESTRES E POLICIAIS)
+     ========================================================================= */
+  function getSidewalkSpawnPoint() {
+    var bx = Math.floor(randRange(-2, 3));
+    var bz = Math.floor(randRange(-2, 3));
+    bx = clamp(bx, -2, 2);
+    bz = clamp(bz, -2, 2);
+    var cx = bx * BLOCK_STEP;
+    var cz = bz * BLOCK_STEP;
+    var edge = (Math.random() > 0.5 ? 1 : -1) * 13.5;
+    if (Math.random() > 0.5) return { x: cx + randRange(-12, 12), z: cz + edge };
+    return { x: cx + edge, z: cz + randRange(-12, 12) };
+  }
+
+  function spawnNPC(isPolice, nearPlayer) {
+    var pos = getSidewalkSpawnPoint();
+    if (nearPlayer) {
+      var ang = Math.random() * Math.PI * 2;
+      pos.x = clamp(player.x + Math.cos(ang) * 28, -CITY_LIMIT + 4, CITY_LIMIT - 4);
+      pos.z = clamp(player.z + Math.sin(ang) * 28, -CITY_LIMIT + 4, CITY_LIMIT - 4);
+      resolveCircleWorldCollision(pos, 0.5);
+    }
+    var meshObj = createNPCMesh(isPolice);
+    meshObj.root.position.set(pos.x, 0, pos.z);
+    scene.add(meshObj.root);
+
+    var npc = {
+      x: pos.x, z: pos.z,
+      yaw: Math.random() * Math.PI * 2,
+      hp: isPolice ? 75 : 45,
+      isPolice: !!isPolice,
+      speed: isPolice ? 4.9 : randRange(1.75, 2.35),
+      walkPhase: Math.random() * 6,
+      turnTimer: randRange(2, 6),
+      fireTimer: randRange(0.6, 1.4),
+      fleeTimer: 0,
+      fleeFromX: 0,
+      fleeFromZ: 0,
+      dead: false,
+      respawnTimer: 0,
+      meshObj: meshObj
+    };
+    npcs.push(npc);
+    return npc;
+  }
+
+  /* =========================================================================
+     PICKUPS & MISSÕES
+     ========================================================================= */
+  function spawnPickup(kind, x, z) {
+    var colorMap = {
+      health: 0xef4444,
+      armor:  0x38bdf8,
+      ammo:   0xfbbf24,
+      cash:   0x22c55e
+    };
+    var mesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshLambertMaterial({ color: colorMap[kind] || 0xffffff, emissive: colorMap[kind] || 0x000000, emissiveIntensity: 0.35 })
+    );
+    mesh.position.set(x, 0.85, z);
+    scene.add(mesh);
+    pickups.push({ kind: kind, x: x, z: z, mesh: mesh, active: true, timer: 0 });
+  }
+
+  function placeNextMission() {
+    var avenues = [-63, -21, 21, 63];
+    var nx = avenues[Math.floor(Math.random() * avenues.length)] + randRange(-3.5, 3.5);
+    var nz = avenues[Math.floor(Math.random() * avenues.length)] + randRange(-3.5, 3.5);
+    mission.x = nx;
+    mission.z = nz;
+    if (mission.markerMesh) {
+      mission.markerMesh.position.set(nx, 2.6, nz);
+    }
+    if (mission.diamondMesh) {
+      mission.diamondMesh.position.set(nx, 4.3, nz);
+    }
+    var reward = Math.min(800, 500 + mission.countDone * 50);
+    var labels = ['Entrega Rápida', 'Coleta de Malote', 'Ponto Seguro'];
+    var lbl = labels[mission.countDone % labels.length];
+    missionBanner.textContent = 'Missão #' + (mission.countDone + 1) + ' (' + lbl + '): Marcador amarelo (+$ ' + reward + ')';
+  }
+
+  function segDistSq2D(ax, az, bx, bz, px, pz) {
+    var dx = bx - ax;
+    var dz = bz - az;
+    var lenSq = dx * dx + dz * dz;
+    if (lenSq < 0.000001) return distSq2D(ax, az, px, pz);
+    var t = clamp(((px - ax) * dx + (pz - az) * dz) / lenSq, 0, 1);
+    var cx = ax + dx * t;
+    var cz = az + dz * t;
+    return distSq2D(cx, cz, px, pz);
+  }
+
+  /* =========================================================================
+     SISTEMA DE ARMAS, MIRA AUTOMÁTICA, PROJÉTEIS E PARTÍCULAS (POOL)
+     ========================================================================= */
+  function initPools() {
+    var bGeo = new THREE.SphereGeometry(0.11, 6, 6);
+    var bMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    for (var i = 0; i < 32; i++) {
+      var m = new THREE.Mesh(bGeo, bMat);
+      m.visible = false;
+      scene.add(m);
+      bullets.push({ active: false, fromEnemy: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, damage: 20, mesh: m });
+    }
+
+    var pGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+    for (var p = 0; p < 110; p++) {
+      var pm = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      pm.visible = false;
+      scene.add(pm);
+      particles.push({ active: false, isSmoke: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5, baseScale: 1, mesh: pm });
+    }
+
+    // Pool de bolas de fogo para explosões
+    var fbOuterGeo = new THREE.SphereGeometry(1, 12, 10);
+    var fbInnerGeo = new THREE.SphereGeometry(0.62, 10, 8);
+    for (var fb = 0; fb < 6; fb++) {
+      var fbGroup = new THREE.Group();
+      var outerMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.88, depthWrite: false });
+      var innerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95, depthWrite: false });
+      var outerM = new THREE.Mesh(fbOuterGeo, outerMat);
+      var innerM = new THREE.Mesh(fbInnerGeo, innerMat);
+      fbGroup.add(outerM, innerM);
+      fbGroup.visible = false;
+      scene.add(fbGroup);
+      fireballs.push({ active: false, life: 0, maxLife: 0.72, mesh: fbGroup, outerMat: outerMat, innerMat: innerMat });
+    }
+
+    // Marcadores 3D de mira automática (círculo vermelho no chão + losango vermelho acima do alvo)
+    var ringGeo = new THREE.RingGeometry(0.60, 0.82, 24);
+    targetRingMesh = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: 0xff2a2a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    targetRingMesh.rotation.x = -Math.PI / 2;
+    targetRingMesh.visible = false;
+    scene.add(targetRingMesh);
+
+    targetDiamondMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.MeshBasicMaterial({ color: 0xff2a2a })
+    );
+    targetDiamondMesh.visible = false;
+    scene.add(targetDiamondMesh);
+  }
+
+  function spawnParticleBurst(x, y, z, colorHex, count, speed, isSmoke) {
+    for (var s = 0; s < count; s++) {
+      var pt = null;
+      var oldest = null;
+      for (var i = 0; i < particles.length; i++) {
+        var cand = particles[i];
+        if (!cand.active) {
+          pt = cand;
+          break;
+        }
+        if (!oldest || cand.life < oldest.life) oldest = cand;
+      }
+      if (!pt) pt = oldest;
+      if (!pt) return;
+
+      pt.active = true;
+      pt.isSmoke = !!isSmoke;
+      pt.x = x; pt.y = y; pt.z = z;
+      pt.vx = (Math.random() - 0.5) * speed;
+      pt.vy = isSmoke ? randRange(1.4, 3.2) : (Math.random() * speed * 0.7 + 1.8);
+      pt.vz = (Math.random() - 0.5) * speed;
+      pt.maxLife = isSmoke ? randRange(0.75, 1.35) : randRange(0.28, 0.65);
+      pt.life = pt.maxLife;
+      pt.baseScale = isSmoke ? randRange(1.4, 2.5) : 1;
+      pt.mesh.material.color.setHex(colorHex);
+      pt.mesh.position.set(x, y, z);
+      pt.mesh.scale.setScalar(pt.baseScale);
+      pt.mesh.visible = true;
+    }
+  }
+
+  function spawnFireball(x, y, z) {
+    for (var i = 0; i < fireballs.length; i++) {
+      var f = fireballs[i];
+      if (!f.active) {
+        f.active = true;
+        f.maxLife = 0.72;
+        f.life = f.maxLife;
+        f.mesh.position.set(x, y, z);
+        f.mesh.scale.setScalar(0.6);
+        f.outerMat.color.setHex(0xff6b00);
+        f.outerMat.opacity = 0.9;
+        f.innerMat.opacity = 0.96;
+        f.mesh.visible = true;
+        return;
+      }
+    }
+  }
+
+  function triggerExplosion(x, y, z, radius, maxDamage) {
+    SoundFX.playExplosion();
+    spawnFireball(x, y + 0.6, z);
+    spawnParticleBurst(x, y + 0.5, z, 0xfef08a, 14, 17, false);
+    spawnParticleBurst(x, y + 0.6, z, 0xf97316, 14, 13, false);
+    spawnParticleBurst(x, y + 0.9, z, 0x1f2937, 14, 6, true);
+    flashLight.position.set(x, y + 2.4, z);
+    flashLight.intensity = 4.2;
+
+    // Dano em veículos próximos
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i];
+      if (v.destroyed) continue;
+      var d = Math.hypot(v.x - x, v.z - z);
+      if (d < radius) {
+        damageVehicle(v, maxDamage * (1 - d / radius));
+      }
+    }
+    // Dano em NPCs próximos
+    for (var j = 0; j < npcs.length; j++) {
+      var n = npcs[j];
+      if (n.dead) continue;
+      var dn = Math.hypot(n.x - x, n.z - z);
+      if (dn < radius) {
+        damageNPC(n, maxDamage * (1 - dn / radius), true);
+      }
+    }
+    // Dano no jogador se muito perto
+    var dp = Math.hypot(player.x - x, player.z - z);
+    if (dp < radius * 0.75) {
+      damagePlayer(35 * (1 - dp / radius));
+    }
+    addWanted(1);
+  }
+
+  function setCarCharred(v, charred) {
+    var m = v.meshObj;
+    if (!m) return;
+    if (m.paintMats) {
+      for (var i = 0; i < m.paintMats.length; i++) {
+        m.paintMats[i].mat.color.setHex(charred ? 0x111317 : m.paintMats[i].orig);
+      }
+    }
+    if (m.carLights) {
+      for (var l = 0; l < m.carLights.length; l++) {
+        m.carLights[l].visible = !charred;
+      }
+    }
+    if (m.headCone) m.headCone.visible = !charred && nightMode;
+    if (m.sirenRed) m.sirenRed.visible = !charred;
+    if (m.sirenBlue) m.sirenBlue.visible = !charred;
+  }
+
+  function fireBullet(x, y, z, dirX, dirY, dirZ, speed, damage, fromEnemy) {
+    for (var i = 0; i < bullets.length; i++) {
+      var b = bullets[i];
+      if (!b.active) {
+        b.active = true;
+        b.fromEnemy = !!fromEnemy;
+        b.x = x; b.y = y; b.z = z;
+        b.vx = dirX * speed;
+        b.vy = dirY * speed;
+        b.vz = dirZ * speed;
+        b.life = 1.05;
+        b.damage = damage;
+        b.mesh.position.set(x, y, z);
+        b.mesh.visible = true;
+        return;
+      }
+    }
+  }
+
+  function tryPlayerShoot() {
+    if (player.wastedTimer > 0 || player.fireCooldown > 0) return;
+
+    var w = WEAPONS[player.weaponIdx];
+    if (w.ammo !== Infinity && w.ammo <= 0) {
+      showToast('Sem munição! Trocando para Punhos.');
+      selectWeapon(0);
+      return;
+    }
+
+    // Se estiver no carro e com punhos, apenas buzina
+    if (player.inCar && w.id === 'fist') {
+      player.fireCooldown = 0.4;
+      SoundFX.tone(360, 0.16, 'sawtooth', 0.12, 340);
+      return;
+    }
+
+    player.fireCooldown = w.cooldown;
+    if (w.ammo !== Infinity) w.ammo--;
+    SoundFX.playShot(w.id);
+
+    // Direção do tiro: trava no alvo se houver lockedTarget, senão segue a câmera
+    var sx = player.x;
+    var sy = player.inCar ? 1.15 : (player.y + 1.38);
+    var sz = player.z;
+    var aimX = -Math.sin(camState.yaw);
+    var aimY = 0;
+    var aimZ = -Math.cos(camState.yaw);
+
+    if (lockedTarget) {
+      var tx = lockedTarget.x - player.x;
+      var tz = lockedTarget.z - player.z;
+      var hLen = Math.hypot(tx, tz);
+      if (hLen > 0.05) {
+        aimX = tx / hLen;
+        aimZ = tz / hLen;
+      }
+    }
+
+    if (!player.inCar) {
+      player.yaw = Math.atan2(-aimX, -aimZ);
+      player.punchAnim = 0.25;
+    }
+
+    if (w.id === 'fist') {
+      // Ataque corpo-a-corpo frontal (ou direto no alvo travado próximo)
+      var hitSomething = false;
+      for (var i = 0; i < npcs.length; i++) {
+        var n = npcs[i];
+        if (n.dead) continue;
+        var inFront = distSq2D(player.x + aimX * 1.15, player.z + aimZ * 1.15, n.x, n.z) < 2.5;
+        var isLocked = lockedTarget && lockedTarget.kind === 'npc' && lockedTarget.ref === n && distSq2D(player.x, player.z, n.x, n.z) < 6.8;
+        if (inFront || isLocked) {
+          damageNPC(n, w.damage, true);
+          spawnParticleBurst(n.x, 1.2, n.z, 0xef4444, 5, 4, false);
+          hitSomething = true;
+        }
+      }
+      for (var vi = 0; vi < vehicles.length; vi++) {
+        var v = vehicles[vi];
+        if (!v.destroyed && v !== player.inCar && distSq2D(player.x + aimX * 1.2, player.z + aimZ * 1.2, v.x, v.z) < 6.5) {
+          damageVehicle(v, 18);
+          spawnParticleBurst(v.x, 0.8, v.z, 0xfbbf24, 4, 4, false);
+          hitSomething = true;
+        }
+      }
+      if (!hitSomething) {
+        spawnParticleBurst(player.x + aimX * 0.9, player.y + 1.25, player.z + aimZ * 0.9, 0xe2e8f0, 2, 2, false);
+      }
+    } else {
+      sx = player.x + aimX * 0.75;
+      sz = player.z + aimZ * 0.75;
+      if (lockedTarget) {
+        var dxT = lockedTarget.x - sx;
+        var dyT = lockedTarget.aimY - sy;
+        var dzT = lockedTarget.z - sz;
+        var dLen = Math.hypot(dxT, dyT, dzT);
+        if (dLen > 0.05) {
+          aimX = dxT / dLen;
+          aimY = dyT / dLen;
+          aimZ = dzT / dLen;
+        }
+      }
+      var spd = 72;
+      for (var p = 0; p < w.pellets; p++) {
+        var spreadAngle = (Math.random() - 0.5) * w.spread;
+        var ca = Math.cos(spreadAngle);
+        var sa = Math.sin(spreadAngle);
+        var dx = aimX * ca - aimZ * sa;
+        var dz = aimX * sa + aimZ * ca;
+        fireBullet(sx, sy, sz, dx, aimY, dz, spd, w.damage, false);
+      }
+      spawnParticleBurst(sx, sy, sz, 0xfef08a, 3, 3, false);
+      alertNearbyNPCs(player.x, player.z, 26);
+    }
+
+    updateHUDStats();
+  }
+
+  /* =========================================================================
+     DANO, PROCURADO E RESPAWN
+     ========================================================================= */
+  function addWanted(amount, customMsg) {
+    var prev = player.wanted;
+    player.wanted = clamp(player.wanted + amount, 0, 5);
+    player.wantedTimer = 15;
+    if (player.wanted > prev) {
+      showToast(customMsg || ('PROCURADO: ' + player.wanted + ' ★'));
+    }
+    updateHUDStats();
+  }
+
+  function alertNearbyNPCs(x, z, r) {
+    var r2 = r * r;
+    for (var i = 0; i < npcs.length; i++) {
+      var n = npcs[i];
+      if (!n.dead && !n.isPolice && distSq2D(x, z, n.x, n.z) < r2) {
+        n.fleeTimer = 6.0;
+        n.fleeFromX = x;
+        n.fleeFromZ = z;
+      }
+    }
+  }
+
+  function damageNPC(npc, dmg, byPlayer) {
+    if (npc.dead) return;
+    npc.hp -= dmg;
+    if (!npc.isPolice) npc.fleeTimer = 5.0;
+    if (npc.hp <= 0) {
+      npc.dead = true;
+      npc.respawnTimer = npc.isPolice ? 12 : 9;
+      npc.meshObj.root.rotation.x = Math.PI / 2;
+      npc.meshObj.root.position.y = 0.25;
+      if (byPlayer) {
+        var reward = npc.isPolice ? 120 : 45;
+        player.cash += reward;
+        showToast(npc.isPolice ? ('Policial abatido! +$ ' + reward) : ('+$ ' + reward));
+        spawnPickup(Math.random() > 0.45 ? 'cash' : 'ammo', npc.x, npc.z);
+        addWanted(1);
+      }
+      updateHUDStats();
+    } else if (byPlayer) {
+      addWanted(1);
+    }
+  }
+
+  function damageVehicle(v, dmg) {
+    if (v.destroyed) return;
+    v.hp -= dmg;
+    if (v.hp <= 0) {
+      v.destroyed = true;
+      v.respawnTimer = 16;
+      v.speed = 0;
+      if (player.inCar === v) {
+        toggleEnterExitCar();
+      }
+      if (v.isPolice) {
+        player.cash += 250;
+        showToast('BOOM! Viatura destruída! +$ 250');
+        updateHUDStats();
+      }
+      triggerExplosion(v.x, 0.8, v.z, 9.5, 95);
+      // Carro preto tombado (carcaça carbonizada)
+      setCarCharred(v, true);
+      v.meshObj.root.visible = true;
+      v.meshObj.root.rotation.z = (Math.random() > 0.5 ? 1 : -1) * (Math.PI * 0.86);
+      v.meshObj.root.rotation.x = 0.12;
+      v.meshObj.root.position.y = 0.85;
+    }
+  }
+
+  function damagePlayer(dmg) {
+    if (player.wastedTimer > 0 || godModeCheat) return;
+    if (player.armor > 0) {
+      var absorb = Math.min(player.armor, dmg * 0.7);
+      player.armor -= absorb;
+      dmg -= absorb;
+    }
+    player.hp -= dmg;
+    if (player.hp <= 0) {
+      player.hp = 0;
+      player.wastedTimer = 2.8;
+      if (player.inCar) toggleEnterExitCar();
+      wastedOverlay.classList.add('show');
+    }
+    updateHUDStats();
+  }
+
+  /* =========================================================================
+     ATUALIZAÇÃO DE HUD E MINIMAPA
+     ========================================================================= */
+  function updateHUDStats() {
+    if (godModeCheat) {
+      player.hp = 100;
+      player.armor = 100;
+    }
+    hpBar.style.width = clamp(player.hp, 0, 100) + '%';
+    hpBar.style.background = godModeCheat ? 'linear-gradient(90deg, #fbbf24, #fde047)' : 'linear-gradient(90deg, #ef4444, #f87171)';
+    armorBar.style.width = clamp(player.armor, 0, 100) + '%';
+    cashText.textContent = '$ ' + Math.floor(player.cash) + (godModeCheat ? ' [∞]' : '');
+
+    var w = WEAPONS[player.weaponIdx];
+    weaponNameEl.textContent = w.name;
+    weaponAmmoEl.textContent = (w.ammo === Infinity) ? '∞' : w.ammo;
+
+    var starEls = starsRow.children;
+    var blinking = player.wanted > 0 && player.wantedTimer < 4.5;
+    for (var i = 0; i < 5; i++) {
+      var el = starEls[i];
+      if (i < player.wanted) {
+        el.className = 'star on' + (blinking ? ' blink' : '');
+      } else {
+        el.className = 'star';
+      }
+    }
+  }
+
+  var minimapFrame = 0;
+  function drawMinimap() {
+    minimapFrame++;
+    if (minimapFrame % 2 !== 0) return; // Atualiza a 30Hz para economizar CPU mobile
+
+    var ctx = minimapCtx;
+    var W = 116;
+    var scale = 0.72; // 1 metro = 0.72 px
+    ctx.fillStyle = '#181e29';
+    ctx.fillRect(0, 0, W, W);
+
+    ctx.save();
+    ctx.translate(W * 0.5, W * 0.5);
+
+    // Quarteirões e prédios relativos ao jogador
+    ctx.fillStyle = '#334155';
+    for (var i = 0; i < minimapBuildings.length; i++) {
+      var b = minimapBuildings[i];
+      var bx = (b.minX - player.x) * scale;
+      var bz = (b.minZ - player.z) * scale;
+      var bw = (b.maxX - b.minX) * scale;
+      var bh = (b.maxZ - b.minZ) * scale;
+      if (bx + bw < -70 || bx > 70 || bz + bh < -70 || bz > 70) continue;
+      ctx.fillRect(bx, bz, bw, bh);
+    }
+
+    // Praça central
+    ctx.fillStyle = '#2d6a4f';
+    ctx.fillRect((-12 - player.x) * scale, (-12 - player.z) * scale, 24 * scale, 24 * scale);
+
+    // 3 Lojas no minimapa
+    for (var si = 0; si < stores.length; si++) {
+      var st = stores[si];
+      var sx = (st.minX - player.x) * scale;
+      var sz = (st.minZ - player.z) * scale;
+      var sw = (st.maxX - st.minX) * scale;
+      var sh = (st.maxZ - st.minZ) * scale;
+      ctx.fillStyle = st.color;
+      ctx.fillRect(sx, sz, sw, sh);
+    }
+
+    // Marcador amarelo da missão no minimapa
+    var mx = clamp((mission.x - player.x) * scale, -52, 52);
+    var mz = clamp((mission.z - player.z) * scale, -52, 52);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(mx, mz, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(mx, mz, 6.2 + Math.sin(gameTime * 6) * 1.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Veículos próximos
+    for (var vi = 0; vi < vehicles.length; vi++) {
+      var v = vehicles[vi];
+      if (v.destroyed) continue;
+      var vx = (v.x - player.x) * scale;
+      var vz = (v.z - player.z) * scale;
+      if (Math.abs(vx) > 58 || Math.abs(vz) > 58) continue;
+      ctx.fillStyle = v.isPolice ? ((Math.floor(gameTime * 6) % 2 === 0) ? '#ef4444' : '#3b82f6') : '#94a3b8';
+      ctx.fillRect(vx - 2, vz - 2, 4, 4);
+    }
+
+    // Policiais a pé
+    ctx.fillStyle = '#38bdf8';
+    for (var ni = 0; ni < npcs.length; ni++) {
+      var n = npcs[ni];
+      if (n.dead || !n.isPolice) continue;
+      var nx = (n.x - player.x) * scale;
+      var nz = (n.z - player.z) * scale;
+      if (Math.abs(nx) > 56 || Math.abs(nz) > 56) continue;
+      ctx.beginPath();
+      ctx.arc(nx, nz, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Seta do jogador no centro apontando para a direção da câmera/jogador
+    ctx.rotate(-player.yaw);
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-4.5, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /* =========================================================================
+     ANIMAÇÃO DO PERSONAGEM PRINCIPAL (ANDAR, CORRER, JOELHOS E COTOVELOS)
+     ========================================================================= */
+  function animateHero(dt, speedNorm, running) {
+    var m = player.meshObj;
+    var aiming = (WEAPONS[player.weaponIdx].id !== 'fist');
+
+    if (player.punchAnim > 0) player.punchAnim = Math.max(0, player.punchAnim - dt);
+
+    if (speedNorm > 0.08) {
+      var freq = running ? 13.5 : 8.5;
+      player.walkCycle += dt * freq * clamp(speedNorm, 0.4, 1.3);
+      var s = Math.sin(player.walkCycle);
+      var c = Math.cos(player.walkCycle);
+      var legAmp = running ? 0.78 : 0.48;
+      var armAmp = running ? 0.85 : 0.46;
+
+      // Pernas: quadril balança para frente/trás, joelho dobra para trás (-X flexão) quando a perna recua ou eleva
+      m.leftLeg.hip.rotation.x = s * legAmp;
+      m.rightLeg.hip.rotation.x = -s * legAmp;
+      // Flexão natural do joelho (sempre >= 0 no eixo negativo X para dobrar para trás!)
+      m.leftLeg.knee.rotation.x = -Math.max(0.05, (-c * 0.5 + 0.5) * (running ? 1.05 : 0.62));
+      m.rightLeg.knee.rotation.x = -Math.max(0.05, (c * 0.5 + 0.5) * (running ? 1.05 : 0.62));
+
+      // Braço esquerdo (cotovelo dobra para frente: rotação positiva X)
+      m.leftArm.shoulder.rotation.x = -s * armAmp;
+      m.leftArm.elbow.rotation.x = running ? 1.15 : 0.45 + Math.max(0, -s) * 0.35;
+
+      // Braço direito: ou balança ou segura arma apontando para frente
+      if (aiming) {
+        m.rightArm.shoulder.rotation.x = 1.38 + (player.punchAnim > 0 ? 0.25 : 0);
+        m.rightArm.elbow.rotation.x = 0.15;
+      } else {
+        m.rightArm.shoulder.rotation.x = s * armAmp + (player.punchAnim > 0 ? 1.4 : 0);
+        m.rightArm.elbow.rotation.x = running ? 1.15 : 0.45 + Math.max(0, s) * 0.35;
+      }
+
+      // Inclinação leve e bobbing vertical
+      m.torso.rotation.x = running ? -0.16 : -0.05;
+      m.root.position.y = player.y + Math.abs(s) * (running ? 0.065 : 0.03);
+      SoundFX.playStep(running);
+    } else {
+      // Parado (Idle respiração sutil)
+      var idleT = gameTime * 2.2;
+      m.leftLeg.hip.rotation.x *= 0.82;
+      m.rightLeg.hip.rotation.x *= 0.82;
+      m.leftLeg.knee.rotation.x *= 0.82;
+      m.rightLeg.knee.rotation.x *= 0.82;
+
+      m.leftArm.shoulder.rotation.x = Math.sin(idleT) * 0.03;
+      m.leftArm.elbow.rotation.x = 0.18;
+
+      if (aiming) {
+        m.rightArm.shoulder.rotation.x = 1.35 + (player.punchAnim > 0 ? 0.25 : 0);
+        m.rightArm.elbow.rotation.x = 0.15;
+      } else {
+        m.rightArm.shoulder.rotation.x = (player.punchAnim > 0 ? 1.6 : -Math.sin(idleT) * 0.03);
+        m.rightArm.elbow.rotation.x = 0.18;
+      }
+      m.torso.rotation.x *= 0.85;
+      m.root.position.y = player.y;
+    }
+  }
+
+  /* =========================================================================
+     ATUALIZAÇÃO PRINCIPAL DA LÓGICA (GAME LOOP)
+     ========================================================================= */
+  function readDirectionalInputs() {
+    // Joystick: joyX (+ = dir), joyY (- = cima/frente, + = baixo/trás)
+    var ix = input.joyX;
+    var iy = input.joyY;
+
+    // Teclado
+    if (input.keys.KeyA || input.keys.ArrowLeft) ix -= 1;
+    if (input.keys.KeyD || input.keys.ArrowRight) ix += 1;
+    if (input.keys.KeyW || input.keys.ArrowUp) iy -= 1;
+    if (input.keys.KeyS || input.keys.ArrowDown) iy += 1;
+
+    var mag = Math.hypot(ix, iy);
+    if (mag > 1) {
+      ix /= mag;
+      iy /= mag;
+    } else if (mag < 0.08) {
+      ix = 0;
+      iy = 0;
+    }
+
+    var sprint = input.sprint || !!input.keys.ShiftLeft || !!input.keys.ShiftRight;
+    return { x: ix, y: iy, sprint: sprint };
+  }
+
+  /* =========================================================================
+     MIRA AUTOMÁTICA E LOJAS INTERATIVAS
+     ========================================================================= */
+  function findNearestAutoAimTarget() {
+    if (!gameRunning || player.wastedTimer > 0) return null;
+    var w = WEAPONS[player.weaponIdx];
+    if (player.inCar && w.id === 'fist') return null;
+
+    var maxDist = w.id === 'fist' ? 5.0 : Math.min(w.range, 42);
+    var bestD2 = maxDist * maxDist;
+    var best = null;
+
+    for (var i = 0; i < npcs.length; i++) {
+      var n = npcs[i];
+      if (n.dead) continue;
+      var d2 = distSq2D(player.x, player.z, n.x, n.z);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = {
+          kind: 'npc',
+          ref: n,
+          x: n.x,
+          y: 0,
+          z: n.z,
+          ringScale: 0.95,
+          diamondY: 2.15,
+          aimY: 1.15
+        };
+      }
+    }
+
+    for (var vi = 0; vi < vehicles.length; vi++) {
+      var v = vehicles[vi];
+      if (!v.isPolice || v.destroyed || v === player.inCar) continue;
+      var vd2 = distSq2D(player.x, player.z, v.x, v.z);
+      if (vd2 < bestD2) {
+        bestD2 = vd2;
+        best = {
+          kind: 'vehicle',
+          ref: v,
+          x: v.x,
+          y: v.y,
+          z: v.z,
+          ringScale: 2.65,
+          diamondY: v.y + 2.35,
+          aimY: v.y + 0.85
+        };
+      }
+    }
+    return best;
+  }
+
+  function updateAutoAim(dt) {
+    lockedTarget = findNearestAutoAimTarget();
+    var w = WEAPONS[player.weaponIdx];
+
+    if (lockedTarget && targetRingMesh && targetDiamondMesh) {
+      var pulse = 1 + Math.sin(gameTime * 8) * 0.08;
+      targetRingMesh.visible = true;
+      targetRingMesh.position.set(lockedTarget.x, 0.08, lockedTarget.z);
+      targetRingMesh.scale.setScalar(lockedTarget.ringScale * pulse);
+
+      targetDiamondMesh.visible = true;
+      targetDiamondMesh.position.set(lockedTarget.x, lockedTarget.diamondY + Math.sin(gameTime * 6) * 0.1, lockedTarget.z);
+      targetDiamondMesh.rotation.y += dt * 3.5;
+
+      crosshairEl.classList.add('active', 'locked');
+
+      if (!player.inCar) {
+        var aimYaw = Math.atan2(-(lockedTarget.x - player.x), -(lockedTarget.z - player.z));
+        player.yaw = wrapAngle(lerpAngle(player.yaw, aimYaw, 1 - Math.exp(-16 * dt)));
+        player.meshObj.root.rotation.y = player.yaw;
+      }
+    } else {
+      if (targetRingMesh) targetRingMesh.visible = false;
+      if (targetDiamondMesh) targetDiamondMesh.visible = false;
+      crosshairEl.classList.remove('locked');
+      if (!player.inCar && w.id !== 'fist') crosshairEl.classList.add('active');
+      else crosshairEl.classList.remove('active');
+    }
+  }
+
+  function updateStores() {
+    var inside = null;
+    var nearCounter = null;
+    for (var i = 0; i < stores.length; i++) {
+      var st = stores[i];
+      var isIn = !player.inCar &&
+        player.x >= st.minX && player.x <= st.maxX &&
+        player.z >= st.minZ && player.z <= st.maxZ;
+      st.roofGroup.visible = !isIn;
+      if (isIn) {
+        inside = st;
+      }
+      if (!player.inCar && distSq2D(player.x, player.z, st.counterX, st.counterZ) < 3.4 * 3.4) {
+        nearCounter = st;
+      }
+    }
+
+    if (inside && player.insideStore !== inside) {
+      showToast('Entrou: ' + inside.name);
+    }
+    player.insideStore = inside;
+    nearStore = nearCounter;
+
+    if (nearStore) {
+      btnBuy.textContent = '🛒 COMPRAR (' + nearStore.name + ')';
+      btnBuy.classList.add('show');
+    } else {
+      btnBuy.classList.remove('show');
+    }
+  }
+
+  function updatePlayer(dt) {
+    if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+
+    if (player.wastedTimer > 0) {
+      player.wastedTimer -= dt;
+      if (player.wastedTimer <= 0) {
+        wastedOverlay.classList.remove('show');
+        player.hp = 100;
+        player.armor = 25;
+        player.wanted = 0;
+        player.x = 0;
+        player.z = 10;
+        player.y = 0;
+        updateHUDStats();
+      }
+      return;
+    }
+
+    var ctrl = readDirectionalInputs();
+
+    if (player.inCar) {
+      updateStores();
+      var car = player.inCar;
+      player.x = car.x;
+      player.y = car.y;
+      player.z = car.z;
+      player.yaw = car.yaw;
+      // Botão entrar permanece "SAIR"
+    } else {
+      // Movimento relativo à câmera (SEM INVERSÃO):
+      // forward = (-sin(camYaw), -cos(camYaw)) -> onde a câmera olha (cima na tela)
+      // right   = (cos(camYaw), -sin(camYaw))  -> direita da tela
+      var fwdX = -Math.sin(camState.yaw);
+      var fwdZ = -Math.cos(camState.yaw);
+      var rgtX = Math.cos(camState.yaw);
+      var rgtZ = -Math.sin(camState.yaw);
+
+      // ctrl.y < 0 (joystick para CIMA) => inputForward > 0
+      var inputForward = -ctrl.y;
+      var inputRight = ctrl.x;
+
+      var moveX = fwdX * inputForward + rgtX * inputRight;
+      var moveZ = fwdZ * inputForward + rgtZ * inputRight;
+      var moveMag = Math.hypot(moveX, moveZ);
+
+      var baseSpeed = ctrl.sprint ? 9.4 : 4.8;
+      if (infiniteTurboCheat) baseSpeed *= 1.85;
+
+      if (moveMag > 0.02) {
+        moveX /= moveMag;
+        moveZ /= moveMag;
+        var speed = baseSpeed * clamp(moveMag, 0, 1);
+        player.x += moveX * speed * dt;
+        player.z += moveZ * speed * dt;
+
+        // Gira personagem suavemente para a direção em que está andando (se não houver alvo travado)
+        if (!lockedTarget) {
+          var targetYaw = Math.atan2(-moveX, -moveZ);
+          player.yaw = wrapAngle(lerpAngle(player.yaw, targetYaw, 1 - Math.exp(-14 * dt)));
+        }
+        animateHero(dt, speed / 4.8, ctrl.sprint);
+      } else {
+        animateHero(dt, 0, false);
+      }
+
+      resolveCircleWorldCollision(player, 0.38);
+      updateStores();
+      player.y = player.insideStore ? 0.28 : 0;
+
+      player.meshObj.root.position.x = player.x;
+      player.meshObj.root.position.z = player.z;
+      player.meshObj.root.rotation.y = player.yaw;
+
+      // Destacar botão ENTRAR quando perto de um veículo
+      var nearCar = false;
+      for (var i = 0; i < vehicles.length; i++) {
+        if (!vehicles[i].destroyed && distSq2D(player.x, player.z, vehicles[i].x, vehicles[i].z) < 14.5) {
+          nearCar = true;
+          break;
+        }
+      }
+      if (nearCar) btnEnter.classList.add('highlight');
+      else btnEnter.classList.remove('highlight');
+    }
+
+    if (input.shoot) {
+      tryPlayerShoot();
+    }
+
+    // Checar pickups
+    for (var pi = 0; pi < pickups.length; pi++) {
+      var pk = pickups[pi];
+      if (!pk.active) {
+        pk.timer -= dt;
+        if (pk.timer <= 0) {
+          pk.active = true;
+          pk.mesh.visible = true;
+        }
+        continue;
+      }
+      pk.mesh.rotation.y += dt * 2.2;
+      pk.mesh.position.y = 0.8 + Math.sin(gameTime * 3 + pi) * 0.16;
+      if (distSq2D(player.x, player.z, pk.x, pk.z) < 2.2) {
+        pk.active = false;
+        pk.timer = 18;
+        pk.mesh.visible = false;
+        SoundFX.playPickup();
+        if (pk.kind === 'health') {
+          player.hp = Math.min(100, player.hp + 45);
+          showToast('+45 Vida!');
+        } else if (pk.kind === 'armor') {
+          player.armor = Math.min(100, player.armor + 50);
+          showToast('+50 Colete!');
+        } else if (pk.kind === 'ammo') {
+          for (var wi = 1; wi < WEAPONS.length; wi++) {
+            WEAPONS[wi].unlocked = true;
+            WEAPONS[wi].ammo += (WEAPONS[wi].id === 'shotgun' ? 12 : (WEAPONS[wi].id === 'rifle' ? 45 : 20));
+          }
+          showToast('+Munição e Armas!');
+        } else if (pk.kind === 'cash') {
+          player.cash += 150;
+          showToast('+$ 150!');
+        }
+        updateHUDStats();
+      }
+    }
+
+    // Checar missão (marcador amarelo)
+    if (mission.markerMesh) {
+      mission.markerMesh.rotation.y += dt * 1.4;
+      if (mission.diamondMesh) {
+        mission.diamondMesh.rotation.y -= dt * 2.4;
+        mission.diamondMesh.position.y = 4.3 + Math.sin(gameTime * 3.5) * 0.35;
+      }
+      if (distSq2D(player.x, player.z, mission.x, mission.z) < 10) {
+        var reward = Math.min(800, 500 + mission.countDone * 50);
+        mission.countDone++;
+        player.cash += reward;
+        SoundFX.playPickup();
+        showToast('Missão concluída! +$ ' + reward);
+        updateHUDStats();
+        placeNextMission();
+      }
+    }
+  }
+
+  function updateVehicles(dt) {
+    var ctrl = readDirectionalInputs();
+
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i];
+      if (v.destroyed) {
+        if (Math.random() < dt * 7) {
+          spawnParticleBurst(v.x + randRange(-0.5, 0.5), 0.75, v.z + randRange(-0.5, 0.5), 0x27272a, 1, 1.8, true);
+        }
+        v.respawnTimer -= dt;
+        if (v.respawnTimer <= 0) {
+          v.destroyed = false;
+          v.hp = v.maxHp;
+          setCarCharred(v, false);
+          v.meshObj.root.rotation.z = 0;
+          v.meshObj.root.rotation.x = 0;
+          v.meshObj.root.position.y = 0;
+          v.meshObj.root.visible = true;
+        }
+        continue;
+      }
+
+      if (v.driver === 'player') {
+        // Direção do carro (CIMA = acelera, BAIXO = freia/ré, DIREITA = vira p/ direita)
+        var throttle = -ctrl.y;
+        var steer = ctrl.x;
+        var isBoosting = ctrl.sprint || infiniteTurboCheat;
+        var turboMul = infiniteTurboCheat ? 1.75 : (ctrl.sprint ? 1.45 : 1.0);
+        var maxS = v.maxSpeed * turboMul;
+
+        if (Math.abs(throttle) > 0.05) {
+          v.speed += throttle * v.accel * turboMul * dt;
+        } else {
+          v.speed *= Math.exp(-2.8 * dt);
+        }
+        v.speed = clamp(v.speed, -12, maxS);
+
+        // Esterçamento proporcional à velocidade
+        if (Math.abs(v.speed) > 0.4) {
+          var dirSign = v.speed >= 0 ? 1 : -1;
+          var steerFactor = clamp(Math.abs(v.speed) / 8, 0.25, 1);
+          v.yaw = wrapAngle(v.yaw - steer * v.turnRate * steerFactor * dirSign * dt);
+        }
+
+        // Efeito de turbo visual
+        if (isBoosting && Math.abs(v.speed) > 6 && Math.random() < 0.45) {
+          var bx = v.x + Math.sin(v.yaw) * v.meshObj.halfLen;
+          var bz = v.z + Math.cos(v.yaw) * v.meshObj.halfLen;
+          spawnParticleBurst(bx, 0.35, bz, 0x38bdf8, 1, 2);
+        }
+
+        speedoEl.textContent = Math.round(Math.abs(v.speed) * 4.2) + ' km/h';
+      } else if (v.isChasePolice && player.wanted > 0) {
+        // Viatura da polícia perseguindo o jogador com desvio de obstáculos
+        var toPX = player.x - v.x;
+        var toPZ = player.z - v.z;
+        var distToP = Math.hypot(toPX, toPZ);
+        var desiredYaw = Math.atan2(-toPX, -toPZ);
+
+        // Sensores frontais para desviar de prédios sem travar
+        var fwdChkX = -Math.sin(v.yaw);
+        var fwdChkZ = -Math.cos(v.yaw);
+        var leftAng = v.yaw + 0.55;
+        var rightAng = v.yaw - 0.55;
+        var hitCenter = pointInsideBuilding(v.x + fwdChkX * 6.2, v.z + fwdChkZ * 6.2);
+        var hitLeft = pointInsideBuilding(v.x - Math.sin(leftAng) * 5.5, v.z - Math.cos(leftAng) * 5.5);
+        var hitRight = pointInsideBuilding(v.x - Math.sin(rightAng) * 5.5, v.z - Math.cos(rightAng) * 5.5);
+
+        if (hitCenter) {
+          if (!hitLeft && hitRight) desiredYaw = v.yaw + 1.1;
+          else if (!hitRight && hitLeft) desiredYaw = v.yaw - 1.1;
+          else desiredYaw = v.yaw + 1.4;
+        } else if (hitLeft && !hitRight) {
+          desiredYaw = lerpAngle(desiredYaw, v.yaw - 0.7, 0.55);
+        } else if (hitRight && !hitLeft) {
+          desiredYaw = lerpAngle(desiredYaw, v.yaw + 0.7, 0.55);
+        }
+
+        v.yaw = lerpAngle(v.yaw, desiredYaw, 1 - Math.exp(-3.6 * dt));
+        var chaseSpd = distToP > 8.5 ? (15.5 + player.wanted * 1.5) : 4.5;
+        v.speed += (chaseSpd - v.speed) * 2.8 * dt;
+
+        // Disparo policial da viatura quando próxima do jogador
+        if (distToP < 18 && player.wastedTimer <= 0) {
+          v.fireTimer -= dt;
+          if (v.fireTimer <= 0) {
+            v.fireTimer = Math.max(0.8, 1.9 - player.wanted * 0.2);
+            var pAimX = toPX / Math.max(0.1, distToP);
+            var pAimZ = toPZ / Math.max(0.1, distToP);
+            SoundFX.playShot('pistol');
+            fireBullet(v.x + pAimX * 2.4, 1.1, v.z + pAimZ * 2.4, pAimX, 0, pAimZ, 44, 8, false, true);
+          }
+        }
+      } else if (v.isTraffic) {
+        // Tráfego andando nas avenidas com curvas nos cruzamentos
+        if (v.turnCooldown > 0) v.turnCooldown -= dt;
+        var targetSpeed = 8.8;
+        var fx = -Math.sin(v.yaw);
+        var fz = -Math.cos(v.yaw);
+        var lookX = v.x + fx * 6.5;
+        var lookZ = v.z + fz * 6.5;
+        var blocked = distSq2D(lookX, lookZ, player.x, player.z) < 12;
+        if (!blocked) {
+          for (var j = 0; j < vehicles.length; j++) {
+            if (i !== j && !vehicles[j].destroyed && distSq2D(lookX, lookZ, vehicles[j].x, vehicles[j].z) < 15) {
+              blocked = true;
+              break;
+            }
+          }
+        }
+        if (blocked) {
+          v.speed *= Math.exp(-6 * dt);
+        } else {
+          v.speed += (targetSpeed - v.speed) * 2.5 * dt;
+        }
+
+        // Curva ocasional em cruzamentos das avenidas [-63, -21, 21, 63]
+        if (v.turnCooldown <= 0) {
+          var aves = [-63, -21, 21, 63];
+          var onAveX = false, onAveZ = false;
+          for (var ax = 0; ax < aves.length; ax++) {
+            if (Math.abs(v.x - aves[ax]) < 2.2) onAveX = true;
+            if (Math.abs(v.z - aves[ax]) < 2.2) onAveZ = true;
+          }
+          if (onAveX && onAveZ && Math.random() < 0.35) {
+            v.yaw = wrapAngle(v.yaw + (Math.random() > 0.5 ? Math.PI / 2 : -Math.PI / 2));
+            v.turnCooldown = 4.0;
+          }
+        }
+
+        if (Math.abs(v.x) > 86 || Math.abs(v.z) > 86) {
+          v.yaw = wrapAngle(v.yaw + Math.PI / 2);
+          v.x = clamp(v.x, -84, 84);
+          v.z = clamp(v.z, -84, 84);
+          v.turnCooldown = 2.0;
+        }
+      } else {
+        // Carro estacionado desacelera por atrito
+        v.speed *= Math.exp(-3.5 * dt);
+      }
+
+      // Movimento no mundo
+      var fwdX = -Math.sin(v.yaw);
+      var fwdZ = -Math.cos(v.yaw);
+      v.x += fwdX * v.speed * dt;
+      v.z += fwdZ * v.speed * dt;
+
+      // Rampas de salto
+      for (var ri = 0; ri < stuntRamps.length; ri++) {
+        var rmp = stuntRamps[ri];
+        if (v.y <= 0.15 && Math.abs(v.speed) > 9 && distSq2D(v.x, v.z, rmp.x, rmp.z) < rmp.radius * rmp.radius) {
+          v.vy = Math.min(10.5, Math.abs(v.speed) * 0.42);
+          v.y = 0.25;
+          showToast('SALTO INSANO!');
+        }
+      }
+
+      // Gravidade do carro
+      if (v.y > 0 || v.vy > 0) {
+        v.vy -= 18 * dt;
+        v.y += v.vy * dt;
+        if (v.y <= 0) {
+          v.y = 0;
+          v.vy = 0;
+        }
+      }
+
+      // Colisão de 2 círculos (dianteiro e traseiro) contra prédios
+      var frontCircle = { x: v.x + fwdX * 1.0, z: v.z + fwdZ * 1.0 };
+      var rearCircle = { x: v.x - fwdX * 1.0, z: v.z - fwdZ * 1.0 };
+      var hitF = resolveCircleWorldCollision(frontCircle, 1.05);
+      var hitR = resolveCircleWorldCollision(rearCircle, 1.05);
+      if (hitF || hitR) {
+        v.x = (frontCircle.x + rearCircle.x) * 0.5;
+        v.z = (frontCircle.z + rearCircle.z) * 0.5;
+        if (Math.abs(v.speed) > 10) {
+          damageVehicle(v, Math.abs(v.speed) * 0.8);
+          SoundFX.noise(0.12, 0.16, 650);
+        }
+        v.speed *= 0.45;
+      }
+
+      // Colisão carro vs carro
+      for (var ci = i + 1; ci < vehicles.length; ci++) {
+        var o = vehicles[ci];
+        if (o.destroyed) continue;
+        var dx = v.x - o.x;
+        var dz = v.z - o.z;
+        var d2 = dx * dx + dz * dz;
+        var minD = 2.6;
+        if (d2 < minD * minD && d2 > 0.0001) {
+          var d = Math.sqrt(d2);
+          var overlap = (minD - d) * 0.5;
+          var nx = dx / d;
+          var nz = dz / d;
+          v.x += nx * overlap;
+          v.z += nz * overlap;
+          o.x -= nx * overlap;
+          o.z -= nz * overlap;
+          var relSpeed = Math.abs(v.speed) + Math.abs(o.speed);
+          if (relSpeed > 12) {
+            damageVehicle(v, relSpeed * 0.4);
+            damageVehicle(o, relSpeed * 0.4);
+            SoundFX.noise(0.1, 0.14, 700);
+          }
+          v.speed *= 0.6;
+          o.speed *= 0.6;
+        }
+      }
+
+      // Atropelamento de NPCs quando carro em movimento
+      if (Math.abs(v.speed) > 5.5) {
+        for (var ni = 0; ni < npcs.length; ni++) {
+          var npc = npcs[ni];
+          if (!npc.dead && distSq2D(v.x, v.z, npc.x, npc.z) < 2.3) {
+            damageNPC(npc, 100, v.driver === 'player');
+            spawnParticleBurst(npc.x, 1.0, npc.z, 0xef4444, 6, 6);
+          }
+        }
+      }
+
+      // Atualiza visual do carro e rotação/esterçamento das rodas
+      var m = v.meshObj;
+      m.root.position.set(v.x, v.y, v.z);
+      m.root.rotation.y = v.yaw;
+      var steerVis = (v.driver === 'player') ? (-ctrl.x * 0.42) : 0;
+      for (var w = 0; w < m.wheels.length; w++) {
+        m.wheels[w].rotation.x -= v.speed * dt * 2.2;
+        if (w < 2) m.wheels[w].rotation.y = steerVis;
+      }
+
+      // Giroflex da polícia piscando (mais rápido em perseguição)
+      if (v.isPolice && m.sirenRed && m.sirenBlue) {
+        var sirenActive = v.isChasePolice || v.driver === 'player' || player.wanted > 0;
+        var flashRate = v.isChasePolice ? 12 : 7;
+        var flash = (Math.floor(gameTime * flashRate) % 2 === 0);
+        m.sirenRed.visible = sirenActive ? flash : true;
+        m.sirenBlue.visible = sirenActive ? !flash : true;
+      }
+
+      // Fumaça se carro muito danificado
+      if (v.hp < v.maxHp * 0.35 && Math.random() < 0.2) {
+        spawnParticleBurst(v.x + fwdX * 1.4, v.y + 1.0, v.z + fwdZ * 1.4, 0x374151, 1, 1.5);
+      }
+    }
+  }
+
+  function updateWantedAndNPCs(dt) {
+    // Gerenciar spawn de policiais a pé e viaturas perseguidoras conforme estrelas (1 a 5)
+    var activePolice = 0;
+    for (var c = 0; c < npcs.length; c++) {
+      if (npcs[c].isPolice && !npcs[c].dead) activePolice++;
+    }
+    var desiredPolice = player.wanted > 0 ? Math.min(6, player.wanted + 1) : 0;
+    if (activePolice < desiredPolice && Math.random() < dt * 1.8) {
+      spawnNPC(true, true);
+    }
+
+    var activeChaseCars = 0;
+    for (var vc = 0; vc < vehicles.length; vc++) {
+      var vv = vehicles[vc];
+      if (vv.isPolice && !vv.destroyed && vv.driver !== 'player') {
+        if (player.wanted > 0 && (vv.isChasePolice || vv.isTraffic)) {
+          vv.isChasePolice = true;
+          vv.isTraffic = false;
+        } else if (player.wanted === 0 && vv.isChasePolice) {
+          vv.isChasePolice = false;
+          vv.isTraffic = true;
+        }
+        if (vv.isChasePolice) activeChaseCars++;
+      }
+    }
+    var desiredChaseCars = player.wanted > 0 ? Math.min(4, Math.ceil(player.wanted * 0.8)) : 0;
+    if (activeChaseCars < desiredChaseCars && Math.random() < dt * 1.2) {
+      var aves = [-63, -21, 21, 63];
+      var sx = aves[Math.floor(Math.random() * aves.length)];
+      var sz = aves[Math.floor(Math.random() * aves.length)];
+      if (distSq2D(sx, sz, player.x, player.z) > 625) {
+        var polCar = spawnVehicle('police', sx, sz, Math.atan2(-(player.x - sx), -(player.z - sz)), false);
+        polCar.isChasePolice = true;
+      }
+    }
+
+    if (player.wanted > 0) {
+      SoundFX.playSirenTick();
+      player.wantedTimer -= dt;
+      if (player.wantedTimer <= 0) {
+        player.wanted--;
+        player.wantedTimer = player.wanted > 0 ? 12 : 0;
+        if (player.wanted === 0) showToast('Você despistou a polícia!');
+        updateHUDStats();
+      }
+    }
+
+    // Atualizar cada NPC (24 pedestres + policiais a pé)
+    for (var i = 0; i < npcs.length; i++) {
+      var n = npcs[i];
+      if (n.dead) {
+        n.respawnTimer -= dt;
+        if (n.respawnTimer <= 0) {
+          if (n.isPolice && player.wanted === 0) {
+            scene.remove(n.meshObj.root);
+            npcs.splice(i, 1);
+            i--;
+            continue;
+          }
+          var sp = getSidewalkSpawnPoint();
+          n.x = sp.x; n.z = sp.z;
+          n.hp = n.isPolice ? 75 : 45;
+          n.dead = false;
+          n.meshObj.root.rotation.x = 0;
+          n.meshObj.root.position.set(n.x, 0, n.z);
+        }
+        continue;
+      }
+
+      var isRunningNPC = false;
+
+      if (n.isPolice && player.wanted === 0) {
+        n.turnTimer -= dt;
+        if (n.turnTimer <= 0) {
+          n.yaw += randRange(-1.4, 1.4);
+          n.turnTimer = randRange(2, 5);
+        }
+        n.x += (-Math.sin(n.yaw)) * 1.9 * dt;
+        n.z += (-Math.cos(n.yaw)) * 1.9 * dt;
+        n.walkPhase += dt * 6;
+      } else if (n.isPolice && player.wanted > 0) {
+        // Policial de uniforme azul corre atrás do jogador e atira
+        isRunningNPC = true;
+        var dxP = player.x - n.x;
+        var dzP = player.z - n.z;
+        var distP = Math.hypot(dxP, dzP);
+        n.yaw = Math.atan2(-dxP, -dzP);
+
+        if (distP > 8.0) {
+          var moveSpd = n.speed * (1 + player.wanted * 0.08);
+          n.x += (-Math.sin(n.yaw)) * moveSpd * dt;
+          n.z += (-Math.cos(n.yaw)) * moveSpd * dt;
+          n.walkPhase += dt * 11.5;
+        }
+        if (distP < 26 && player.wastedTimer <= 0) {
+          n.fireTimer -= dt;
+          if (n.fireTimer <= 0) {
+            n.fireTimer = Math.max(0.55, 1.45 - player.wanted * 0.16);
+            var aimX = dxP / Math.max(0.1, distP);
+            var aimZ = dzP / Math.max(0.1, distP);
+            SoundFX.playShot('pistol');
+            fireBullet(n.x + aimX * 0.6, 1.35, n.z + aimZ * 0.6, aimX, 0, aimZ, 44, 9, false, true);
+          }
+        }
+      } else {
+        // Pedestre: verifica se algum carro em movimento está vindo perto -> foge!
+        for (var vi = 0; vi < vehicles.length; vi++) {
+          var car = vehicles[vi];
+          if (!car.destroyed && Math.abs(car.speed) > 3.5 && distSq2D(n.x, n.z, car.x, car.z) < 88) {
+            n.fleeTimer = Math.max(n.fleeTimer, 4.2);
+            n.fleeFromX = car.x;
+            n.fleeFromZ = car.z;
+            break;
+          }
+        }
+
+        if (n.fleeTimer > 0) {
+          isRunningNPC = true;
+          n.fleeTimer -= dt;
+          n.yaw = Math.atan2(-(n.x - n.fleeFromX), -(n.z - n.fleeFromZ));
+          n.x += (-Math.sin(n.yaw)) * 5.2 * dt;
+          n.z += (-Math.cos(n.yaw)) * 5.2 * dt;
+          n.walkPhase += dt * 12.5;
+        } else {
+          n.turnTimer -= dt;
+          if (n.turnTimer <= 0) {
+            n.yaw += randRange(-1.5, 1.5);
+            n.turnTimer = randRange(2.5, 6);
+          }
+          n.x += (-Math.sin(n.yaw)) * n.speed * dt;
+          n.z += (-Math.cos(n.yaw)) * n.speed * dt;
+          n.walkPhase += dt * 7.2;
+        }
+      }
+
+      if (resolveCircleWorldCollision(n, 0.35)) {
+        n.yaw += Math.PI * 0.75;
+      }
+
+      // Animação completa de braços, cotovelos, pernas e joelhos dos NPCs
+      var nm = n.meshObj;
+      nm.root.position.set(n.x, 0, n.z);
+      nm.root.rotation.y = n.yaw;
+      var s = Math.sin(n.walkPhase);
+      var c = Math.cos(n.walkPhase);
+      var legAmp = isRunningNPC ? 0.72 : 0.42;
+      var armAmp = isRunningNPC ? 0.78 : 0.38;
+
+      nm.leftLeg.hip.rotation.x = s * legAmp;
+      nm.rightLeg.hip.rotation.x = -s * legAmp;
+      nm.leftLeg.knee.rotation.x = -Math.max(0.05, (-c * 0.5 + 0.5) * (isRunningNPC ? 0.95 : 0.5));
+      nm.rightLeg.knee.rotation.x = -Math.max(0.05, (c * 0.5 + 0.5) * (isRunningNPC ? 0.95 : 0.5));
+
+      nm.leftArm.shoulder.rotation.x = -s * armAmp;
+      nm.leftArm.elbow.rotation.x = isRunningNPC ? 1.0 : 0.35;
+      nm.rightArm.shoulder.rotation.x = s * armAmp;
+      nm.rightArm.elbow.rotation.x = isRunningNPC ? 1.0 : 0.35;
+    }
+  }
+
+  function updateBulletsAndParticles(dt) {
+    for (var i = 0; i < bullets.length; i++) {
+      var b = bullets[i];
+      if (!b.active) continue;
+      b.life -= dt;
+      if (b.life <= 0) {
+        b.active = false;
+        b.mesh.visible = false;
+        continue;
+      }
+
+      var prevX = b.x;
+      var prevZ = b.z;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      b.mesh.position.set(b.x, b.y, b.z);
+
+      // Colisão com prédios
+      if (pointInsideBuilding(b.x, b.z) || Math.abs(b.x) > CITY_LIMIT || Math.abs(b.z) > CITY_LIMIT) {
+        b.active = false;
+        b.mesh.visible = false;
+        spawnParticleBurst(b.x, b.y, b.z, 0xfef08a, 3, 4, false);
+        continue;
+      }
+
+      if (b.fromEnemy) {
+        if (segDistSq2D(prevX, prevZ, b.x, b.z, player.x, player.z) < 0.75) {
+          b.active = false;
+          b.mesh.visible = false;
+          damagePlayer(b.damage);
+          spawnParticleBurst(player.x, 1.2, player.z, 0xef4444, 4, 4, false);
+          continue;
+        }
+      } else {
+        // Acerta NPCs
+        var hit = false;
+        for (var ni = 0; ni < npcs.length; ni++) {
+          var n = npcs[ni];
+          if (!n.dead && segDistSq2D(prevX, prevZ, b.x, b.z, n.x, n.z) < 0.45) {
+            hit = true;
+            damageNPC(n, b.damage, true);
+            spawnParticleBurst(n.x, 1.15, n.z, 0xef4444, 5, 5, false);
+            break;
+          }
+        }
+        if (hit) {
+          b.active = false;
+          b.mesh.visible = false;
+          continue;
+        }
+        // Acerta veículos
+        for (var vi = 0; vi < vehicles.length; vi++) {
+          var v = vehicles[vi];
+          if (!v.destroyed && v !== player.inCar && segDistSq2D(prevX, prevZ, b.x, b.z, v.x, v.z) < 2.9) {
+            damageVehicle(v, b.damage);
+            spawnParticleBurst(b.x, b.y, b.z, 0xfbbf24, 5, 6, false);
+            addWanted(1);
+            b.active = false;
+            b.mesh.visible = false;
+            break;
+          }
+        }
+      }
+    }
+
+    // Partículas (faíscas e fumaça)
+    for (var pi = 0; pi < particles.length; pi++) {
+      var p = particles[pi];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.mesh.visible = false;
+        continue;
+      }
+      if (p.isSmoke) {
+        p.vy += 1.4 * dt;
+        p.vx *= Math.exp(-2.2 * dt);
+        p.vz *= Math.exp(-2.2 * dt);
+      } else {
+        p.vy -= 14 * dt;
+      }
+      p.x += p.vx * dt;
+      p.y = Math.max(0.1, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      p.mesh.position.set(p.x, p.y, p.z);
+      var lifeRatio = clamp(p.life / p.maxLife, 0.1, 1.2);
+      p.mesh.scale.setScalar(p.isSmoke ? (p.baseScale * (1.7 - lifeRatio * 0.7)) : (p.baseScale * lifeRatio));
+    }
+
+    // Bolas de fogo expansivas
+    for (var fi = 0; fi < fireballs.length; fi++) {
+      var fb = fireballs[fi];
+      if (!fb.active) continue;
+      fb.life -= dt;
+      if (fb.life <= 0) {
+        fb.active = false;
+        fb.mesh.visible = false;
+        continue;
+      }
+      var prog = 1 - fb.life / fb.maxLife;
+      var sc = 0.6 + prog * 4.2;
+      fb.mesh.scale.setScalar(sc);
+      fb.mesh.position.y += dt * 1.8;
+      fb.outerMat.opacity = clamp((1 - prog) * 0.9, 0, 0.9);
+      fb.innerMat.opacity = clamp((1 - prog * 1.15) * 0.95, 0, 0.95);
+    }
+
+    if (flashLight.intensity > 0) {
+      flashLight.intensity = Math.max(0, flashLight.intensity - dt * 14);
+    }
+  }
+
+  /* =========================================================================
+     CÂMERA EM TERCEIRA PESSOA SUAVE (SEM TREMOR + COLISÃO COM PAREDES)
+     ========================================================================= */
+  function updateCamera(dt) {
+    // Quando dirigindo e sem dedo arrastando a câmera, alinha suavemente atrás do carro
+    if (player.inCar && camPointerId === null && Math.abs(player.inCar.speed) > 1.5) {
+      camState.yaw = lerpAngle(camState.yaw, player.inCar.yaw, 1 - Math.exp(-2.8 * dt));
+    }
+
+    var targetY = player.inCar ? (player.y + 1.35) : (player.y + 1.48);
+    _camTarget.set(player.x, targetY, player.z);
+
+    // Offset esférico atrás do personagem
+    var cosP = Math.cos(camState.pitch);
+    var sinP = Math.sin(camState.pitch);
+    var offX = Math.sin(camState.yaw) * cosP;
+    var offY = sinP;
+    var offZ = Math.cos(camState.yaw) * cosP;
+
+    // Reduz distância caso exista prédio atrás da câmera
+    var effectiveDist = camState.dist;
+    for (var step = 1.0; step <= camState.dist; step += 0.65) {
+      var checkX = _camTarget.x + offX * step;
+      var checkZ = _camTarget.z + offZ * step;
+      if (pointInsideBuilding(checkX, checkZ) || Math.abs(checkX) > CITY_LIMIT + 1 || Math.abs(checkZ) > CITY_LIMIT + 1) {
+        effectiveDist = Math.max(1.2, step - 0.55);
+        break;
+      }
+    }
+
+    _camDesired.set(
+      _camTarget.x + offX * effectiveDist,
+      Math.max(0.55, _camTarget.y + offY * effectiveDist),
+      _camTarget.z + offZ * effectiveDist
+    );
+
+    if (!camState.posInitialized) {
+      camera.position.copy(_camDesired);
+      camState.posInitialized = true;
+    } else {
+      var smooth = 1 - Math.exp(-16 * dt);
+      camera.position.lerp(_camDesired, smooth);
+    }
+    camera.lookAt(_camTarget);
+  }
+
+  /* =========================================================================
+     LOOP PRINCIPAL & INICIALIZAÇÃO
+     ========================================================================= */
+  var lastTime = performance.now();
+
+  function gameLoop(now) {
+    requestAnimationFrame(gameLoop);
+    var dt = Math.min((now - lastTime) * 0.001, 0.05);
+    lastTime = now;
+    gameTime += dt;
+
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toastEl.classList.remove('show');
+    }
+
+    if (gameRunning) {
+      updateAutoAim(dt);
+      updatePlayer(dt);
+      updateVehicles(dt);
+      updateWantedAndNPCs(dt);
+      updateBulletsAndParticles(dt);
+      updateCamera(dt);
+      drawMinimap();
+      renderer.render(scene, camera);
+    }
+  }
+
+  var worldInitialized = false;
+  function startGame() {
+    SoundFX.init();
+    if (!worldInitialized) {
+      setupRenderer();
+      initTextures();
+      buildCity();
+      initPools();
+      player.meshObj = createHeroCharacter();
+      player.meshObj.root.position.set(player.x, 0, player.z);
+      scene.add(player.meshObj.root);
+      selectWeapon(1);
+      initVehiclesAndEntities();
+      updateHUDStats();
+      worldInitialized = true;
+    }
+    startScreen.classList.add('hidden');
+    hud.classList.add('active');
+    gameRunning = true;
+    lastTime = performance.now();
+    showToast('Bem-vindo à Cidade do Caos!');
+  }
+
+  // Seleção de qualidade na tela inicial
+  qLiteBtn.addEventListener('click', function () {
+    liteQuality = true;
+    qLiteBtn.classList.add('active');
+    qStdBtn.classList.remove('active');
+  });
+  qStdBtn.addEventListener('click', function () {
+    liteQuality = false;
+    qStdBtn.classList.add('active');
+    qLiteBtn.classList.remove('active');
+  });
+
+  // Botão JOGAR funciona no toque e clique imediatamente
+  var startedOnce = false;
+  function handlePlayTrigger(e) {
+    if (e) e.preventDefault();
+    if (startedOnce) return;
+    startedOnce = true;
+    try {
+      startGame();
+    } catch (err) {
+      startedOnce = false;
+      window.__showGameError('Erro ao iniciar o jogo: ' + (err.message || err));
+    }
+  }
+  playBtn.addEventListener('pointerup', handlePlayTrigger);
+  playBtn.addEventListener('click', handlePlayTrigger);
+
+  setupControls();
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
