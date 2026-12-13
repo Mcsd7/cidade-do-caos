@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d111a">
-<title>Cidade do Caos 3.5 — MOD MENU Completo: Aimbot, ESP e Combate</title>
+<title>Cidade do Caos 3.5.1 — MOD MENU Completo: Aimbot, ESP e Combate</title>
 <style>
 * {
 box-sizing: border-box;
@@ -814,8 +814,8 @@ body.driving #btn-enter{width:92px;height:54px;}
 </div>
 <!-- Tela Inicial -->
 <div id="start-screen">
-<div class="title-badge">Versão 3.5 • MOD MENU completo • aba COMBATE: aimbot + ESP</div>
-<h1 class="game-title">CIDADE DO CAOS 3.5</h1>
+<div class="title-badge">Versão 3.5.1 • MOD MENU completo • aba COMBATE: aimbot + ESP</div>
+<h1 class="game-title">CIDADE DO CAOS 3.5.1</h1>
 <div class="start-card">
 <ul>
 <li>🕹️ <strong>A pé:</strong> joystick esquerdo. <strong>No carro:</strong> botões ◀ ▶ para virar, ACELERA e FREIO/RÉ grandes na direita.</li>
@@ -834,6 +834,7 @@ body.driving #btn-enter{width:92px;height:54px;}
 <button class="q-btn" id="q-std" type="button">Padrão</button>
 </div>
 <button id="play-btn" type="button">JOGAR</button>
+<div style="margin-top:10px;color:rgba(255,255,255,.55);font:400 9px system-ui;text-align:center">Personagem/NPCs: Microsoft Rocketbox (MIT) · Texturas: Poly Haven/OpenGameArt (CC0) · Carros/props: próprios</div>
 </div>
 <!-- HUD em Jogo -->
 <div id="hud">
@@ -7175,7 +7176,7 @@ startScreen.classList.add('hidden');
 hud.classList.add('active');
 gameRunning = true;
 lastTime = performance.now();
-showToast('Cidade do Caos 3.5! ⚡ MOD MENU: aba COMBATE com Aimbot + ESP 🎯');
+showToast('Cidade do Caos 3.5.1! ⚡ MOD MENU: aba COMBATE com Aimbot + ESP 🎯');
 }
 // Seleção de qualidade na tela inicial
 qLiteBtn.addEventListener('click', function () {
@@ -10160,13 +10161,15 @@ GPU descartava. Correcao por construcao: converter cada SkinnedMesh em
 partes rigidas (Mesh comum) presas aos ossos, pelo osso dominante de
 cada triangulo. Os ossos continuam animando pelo mixer; quem desenha e
 o mesmo caminho dos carros/cidade, que a Mali renderiza. */
+var DEBUG33 = false;
+try { DEBUG33 = /[?&]debug=1\b/.test((window.location && window.location.search) || ''); } catch (e) {}
 var diag33 = document.createElement('div');
 diag33.id = 'diag331';
 diag33.textContent = '3.5 carregando personagem...';
 diag33.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;' +
 'background:rgba(0,0,0,.72);color:#8dff6a;font:700 10px monospace;' +
 'padding:5px 8px;border-radius:8px;pointer-events:none;max-width:94vw;' +
-'white-space:pre-line;line-height:1.35';
+'white-space:pre-line;line-height:1.35' + (DEBUG33 ? '' : ';display:none');
 document.body.appendChild(diag33);
 function setDiag33(txt, cor) {
 diag33.textContent = txt;
@@ -11090,22 +11093,15 @@ dust.frustumCulled = false;
 scene.add(dust);
 /* ===== aviso 3.1 ===== */
 var banner = document.createElement('div');
-banner.textContent = '⚡ CIDADE DO CAOS 3.5 — MOD MENU completo: COMBATE com Aimbot + ESP →';
+banner.textContent = '⚡ CIDADE DO CAOS 3.5.1 — MOD MENU completo: COMBATE com Aimbot + ESP →';
 banner.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;' +
 'background:rgba(20,12,4,.82);color:#ffd166;font:700 13px system-ui;padding:9px 14px;' +
 'border-radius:999px;border:1px solid rgba(255,209,102,.5);pointer-events:none;text-align:center;max-width:92vw';
 document.body.appendChild(banner);
 setTimeout(function () { banner.style.transition = 'opacity 1s'; banner.style.opacity = '0'; }, 6500);
 setTimeout(function () { banner.remove(); }, 7700);
-// 3.3 creditos discretos (licenca MIT Rocketbox / CC0 Poly Haven):
-// canto inferior central, nao cobre HUD nem botoes.
-var creditos33 = document.createElement('div');
-creditos33.textContent = 'Personagem/NPCs: Microsoft Rocketbox (MIT) · Texturas: Poly Haven/OpenGameArt (CC0) · Carros/props: próprios';
-creditos33.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);' +
-'z-index:55;color:rgba(255,255,255,.55);font:400 9px system-ui;' +
-'pointer-events:none;text-align:center;white-space:nowrap;max-width:96vw;' +
-'text-shadow:0 1px 2px rgba(0,0,0,.7)';
-document.body.appendChild(creditos33);
+// 3.5.1: creditos (MIT Rocketbox / CC0) ficam na tela inicial;
+// nenhum overlay tecnico sobre o HUD durante o jogo.
 /* ===== 3.3 crouch: segurar C (ou setCrouch33) ===== */
 var crouch33 = false;
 function setCrouch33(v) { crouch33 = !!v; return crouch33; }
